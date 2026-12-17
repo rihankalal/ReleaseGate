@@ -152,3 +152,62 @@ Login and roles, GitHub repository import, API change checks, automatic fixes an
 - It cannot tell whether a setting's value is correct.
 - It only checks the code and settings the user provides.
 - Owner names are typed in and not verified, because there is no login.
+
+## Clarifications, risks and edge cases
+
+Added in Phase 1. These settle points the sections above leave open. They do not change "My rules".
+
+### Decisions (18 Dec 2026)
+
+| # | Decision | Why |
+|---|---|---|
+| D1 | Env drift has one problem type for required settings: `missing_or_blank`. The env fingerprint uses project, target environment, `missing_or_blank` and the setting name. Env debt closes only when the same target environment is compared and the setting is present and not blank (or by D21, added later). | With separate "missing" and "blank" types, a setting that went from missing to blank would change fingerprint and wrongly close its debt. |
+| D2 | An override creates the debt and the same check's verdict is worked out again and returned. In later checks, open debt with a matching fingerprint covers that finding. | Matches the Verdict section. The user sees "Released with debt" straight away and does not override the same problem on every check. |
+| D3 | Safe means no blocking findings and no open debt anywhere in the project. | Same as the Verdict section. Simple to explain and strict. |
+| D4 | A check request may include `removedFiles`, a list of file names the user says were deleted. Secret debt whose original file is on that list closes with reason `file_removed` if the secret is not found in any submitted file. No new route. | Without it, debt on a deleted or renamed file could never close and, once overdue, would block the project forever. **The app trusts the user's statement**, which is a known limitation. |
+| D5 | A setting name seen for the first time in any environment is added to the project's settings as **required**. The user can mark it optional. | Safe by default. A forgotten setting blocks rather than slips through. |
+| D6 | A due date is a calendar date (`YYYY-MM-DD`). Allowed: today to today + 3, both included. Debt is overdue once its due date has ended. "Today" is always worked out in IST (`Asia/Kolkata`), on the server. | Removes time-zone surprises. The server, not the browser, decides the date, so the user cannot bend it. |
+| D7 | Secret severity. **Critical:** AWS access key ID, private key block, GitHub token, Stripe live secret key, Slack token. **High:** Google API key, and a hardcoded password. **Medium:** random-looking string. | Google API keys are High because some are meant to be public in browser code. A hardcoded password matches "a password written in the code" in the Severity table. |
+| D8 | The password rule ignores empty values, obvious placeholders and references such as `process.env.DB_PASSWORD`. | These are not real secrets. Flagging them would teach users to ignore the tool. |
+| D9 | Add `GET /api/checks/:id` (read only). `GET /api/projects/:id` returns the project with its environments (names and `isBlank` only). | The Result screen must survive a page refresh. Returning environments with the project avoids an extra route. |
+| D10 | Limits: at most 20 files per check, 200 KB per file, 1 MB per request. Breaking a limit returns an error in the standard format. | Stops very large input from slowing or crashing the server. |
+| D11 | Only Critical and High findings on the project's **latest** check can be overridden. Critical is always refused. Medium and Low cannot be overridden because they never block. | An override on an old check would describe code that may no longer exist. |
+| D12 | The name "ReleaseGate" was searched on 18 Dec 2026. No product with that exact name was found. Similar names exist (for example `grgate`, "deployment gate" tools). The name is kept. | Spec asked for a name search before finalising. |
+| D13 | Project names are unique, ignoring case and extra spaces ("Shop App", "shop app" and " Shop  App " are the same). A duplicate returns 409. | Two projects that look the same would split their checks and debt, and the user would not know which one is real. |
+| D14 | `removedFiles` is only accepted when the check also submits at least one file. A file name cannot be in both the submitted files and `removedFiles`. Either mistake returns 400. | Without a submitted file, there is nothing to prove the secret is really gone from the remaining code. A file cannot be both submitted and deleted. |
+| D15 | Every check needs a source and a target environment, and they must be different. | Env drift is a comparison. Comparing an environment with itself would always look clean and hide real gaps. |
+| D16 | The password rule treats these values as placeholders and ignores them: `changeme`, `your-password`, `password-here`, `example`, `xxx`, and any value inside `< >` (such as `<your password>`). | These are obvious example values in templates and docs, not real secrets. |
+| D17 | Masked preview: for a known key format, show the first 4 characters followed by `****`. For a password or random-looking string, show only `****`. | The first 4 characters of a known key are its public prefix (such as `AKIA`), which helps the user find it and reveals nothing secret. A password or random string has no safe prefix. |
+| D18 | One piece of text gives only one finding, at its highest severity. When matches overlap on the same line (for example `password = "<AWS key>"` matches the AWS pattern, the password rule and the random-string check), only the most severe is kept: one Critical finding. The score counts it once. | Three findings for one secret would inflate the score and make the user fix the "same" thing three times. The highest severity is the one that decides what the team must do. |
+| D19 | Marking a setting as optional does not, on its own, close its open debt. Env debt closes when the same target environment is compared and the setting is present and filled in (D1), or by D21. | Otherwise a team could close debt without fixing anything, just by flipping a setting to optional. |
+| D20 | Placeholder passwords (D16) must match the **whole** value, ignoring case. `example` and `EXAMPLE` are ignored; `myexample99` is still reported. A value inside `< >` counts as a placeholder only when the whole value is wrapped in `< >`. | A partial match would let a real password hide by containing a placeholder word. |
+| D21 | Env debt also closes, with `closeReason: "setting_removed"`, when both are true: (1) the setting is marked optional, and (2) the setting is not in any of the project's environments (not even blank). This happens during the next check against the same target environment, in the "close fixed debt first" step of rule 3. No new route. **The app trusts what the user enters**, as with `removedFiles` (D4). | Without it, debt on a setting the team truly no longer needs could only close by adding a dummy value, and once overdue would block every release. Requiring both conditions means marking optional alone is still not enough (D19). |
+
+### Data model additions caused by these decisions
+
+- `checks`: add `filesRemoved` (file names only), needed by D4.
+- `debts`: add `closeReason`: `fixed`, `file_removed` (D4) or `setting_removed` (D21).
+- Overdue is not stored. It is worked out from `status: open` and `dueDate` (D6), so it can never go stale.
+
+### Risks
+
+- **False positives and negatives:** the random-string check and the password rule are guesses. Medium findings never block, so a false positive costs only attention.
+- **A client that sends `.env` values anyway:** the browser removes values, but the server cannot see the browser. The server rejects any environment key field other than `name` and `isBlank`.
+- **Trusted statements:** `removedFiles`, a setting marked optional and removed from every environment (D21), and owner names are typed by the user and not verified (D4, D21, no login). A team could close debt this way while their real system still needs the setting. D14 narrows the risk: a removed file only closes debt when at least one other file is submitted and the secret is not in any of them.
+- **Fingerprint key:** if `FINGERPRINT_KEY` changes, old secret fingerprints no longer match, and their debt cannot close by a match. The key must stay the same for a project's lifetime.
+- **Time:** overdue rules depend on the date. Tests use a controlled date, never real waiting.
+
+### Edge cases
+
+- A private key block spanning many lines is reported once, on its `BEGIN` line.
+- The same secret in two files gives two findings with one fingerprint, so one override creates one debt. Its location is the first occurrence.
+- A secret moved to another file keeps the same fingerprint, so its debt stays open.
+- A check with no files is allowed. Secret debt cannot close by "fixed" in it, because no original file was included, and it cannot use `removedFiles` (D14).
+- A file name that appears in both the submitted files and `removedFiles` is rejected with a 400 error (D14).
+- A project name that differs from an existing one only by case or spaces is a duplicate (D13).
+- A check whose source and target are the same environment is rejected (D15).
+- A setting that is optional but still present as blank in any environment counts as "in" that environment, so its debt stays open (D21).
+- Overdue env debt can be cleared by D21 in the same check that would otherwise be blocked by it, because closing happens first (rule 3).
+- A `.env` file pasted as a code file is scanned like any other code. Its values are then in the scanned text, but they are still never stored. Only masked previews are kept.
+- A problem fixed and later found again is a new problem. Its old debt is closed, so it can be overridden again with a new 3-day limit.
+- A check run while debt is overdue first closes any debt it fixes. Only then does it look for overdue debt (rule 3).
