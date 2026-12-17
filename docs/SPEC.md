@@ -16,21 +16,21 @@ A web app that checks a release, decides whether it is safe, and keeps track of 
 
 ## My rules
 
-Fill these in before building. Write the rule and one sentence on why.
-
 1. **Problems that can never be overridden:** every Critical problem, such as a live cloud key or private key.
    - Why: once a key leaks, anyone can use it straight away. A written reason doesn't make it safe.
 2. **Time allowed to fix a High problem:** 3 days at most. The due date cannot be set later than that.
    - Why: one day may be too short for a student or small team, but after a week the problem is easily forgotten.
-3. **What happens when debt is overdue:** every new release is blocked until the problem is fixed. Each check   closes fixed debt first, then looks for overdue debt.
+3. **What happens when debt is overdue:** every new release is blocked until the problem is fixed. Each check closes fixed debt first, then looks for overdue debt.
    - Why: if a missed date has no consequence, teams will ignore it, and the debt will never be cleared.
+
+A problem with open debt cannot be overridden again, so nobody can extend the 3 days by repeating the override. If it is fixed and later returns, it counts as a new problem.
 
 ## Severity
 
 | Severity | Example | Points | Blocks release |
 |---|---|---|---|
 | Critical | Live cloud key, private key | 40 | Yes |
-| High | Required setting missing or blank | 25 | Yes |
+| High | Required setting missing or blank, or a password written in the code | 25 | Yes |
 | Medium | Random-looking string that may be a secret | 10 | No |
 | Low | Optional setting missing, or extra setting in target | 3 | No |
 
@@ -38,9 +38,13 @@ The risk score is the total points, capped at 100. The score is for information.
 
 ## Verdict
 
-- **Blocked:** any Critical or High finding has no active override, or the overdue-debt rule above applies.
-- **Released with debt:** every blocking finding has an active override.
-- **Safe:** there are no blocking findings and no open debt that affects this release.
+Check these in order:
+
+1. **Blocked:** a Critical or High finding has no open debt covering it, or the project has any overdue debt.
+2. **Released with debt:** the release is not blocked, but the project has open debt.
+3. **Safe:** there are no blocking findings and no open debt.
+
+An override creates the debt, then the verdict for that check is worked out again.
 
 ## Privacy rules
 
@@ -118,8 +122,11 @@ React with Vite, Node.js, Express, MongoDB, Mongoose, Vitest and Supertest.
 - The full secret never appears in the API response or database.
 - `parseEnv` handles comments, blank lines, quotes and values containing `=`.
 - Missing and blank required settings block the release.
-- A finding on the never-override list cannot be overridden.
-- Overdue debt follows the rule chosen above.
+- A Critical finding cannot be overridden.
+- A due date more than 3 days away is rejected.
+- A problem with open debt cannot be overridden again.
+- A check that fixes overdue debt closes it and is not blocked by it.
+- Overdue debt blocks a new release, even if that release has no new problems.
 - Debt does not close when the original file was left out of the check.
 - Invalid input returns a clear 400 error.
 
