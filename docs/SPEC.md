@@ -18,12 +18,12 @@ A web app that checks a release, decides whether it is safe, and keeps track of 
 
 Fill these in before building. Write the rule and one sentence on why.
 
-1. **Problems that can never be overridden:** TODO
-   - Why: TODO
-2. **Time allowed to fix a High problem:** TODO
-   - Why: TODO
-3. **What happens when debt is overdue:** TODO
-   - Why: TODO
+1. **Problems that can never be overridden:** every Critical problem, such as a live cloud key or private key.
+   - Why: once a key leaks, anyone can use it straight away. A written reason doesn't make it safe.
+2. **Time allowed to fix a High problem:** 3 days at most. The due date cannot be set later than that.
+   - Why: one day may be too short for a student or small team, but after a week the problem is easily forgotten.
+3. **What happens when debt is overdue:** every new release is blocked until the problem is fixed. Each check   closes fixed debt first, then looks for overdue debt.
+   - Why: if a missed date has no consequence, teams will ignore it, and the debt will never be cleared.
 
 ## Severity
 
