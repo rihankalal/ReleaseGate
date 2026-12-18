@@ -9,7 +9,7 @@ Deadline: Sunday 20 December 2026, 2:40 PM IST (own target 12:00 PM).
 The user is short on time.
 
 - **No explanation gates.** Skip the "explain it back" questions and gates.
-- **Kept gates:** show the plan, wait for "approved", test, fix and retest.
+- **Kept gates:** test, fix and retest. From 18 Dec 2026 the user no longer approves each plan: work goes ahead, and stops only before deleting something or when stuck.
 - **After each part:**
   - Add a short note to `docs/LEARNING.md`: what the part does, how it works in simple words, and two interview questions with answers. The user studies these after the build.
   - Add 2–3 lines of facts to the end of `docs/CODE0_LOG.md`. The user writes the full entries; never overwrite them.
@@ -22,7 +22,7 @@ The user is short on time.
 | 1. Requirements | **Done** (approved 18 Dec 2026) | Explain the three rules; approve the acceptance criteria |
 | 2. Design | **Done** (approved 18 Dec 2026) | Design approved (explanation gate dropped) |
 | 3. Setup | **Done** (18 Dec 2026). Automated checks pass; the user checks the client on 5180 by hand | Both apps start, health route works, one sample test passes |
-| 4. Implementation | **In progress**: items 1–4 done | Per item: plan approved, tests pass, tried by hand, LEARNING and Code0 log notes written |
+| 4. Implementation | **In progress**: items 1–5 done | Per item: plan approved, tests pass, tried by hand, LEARNING and Code0 log notes written |
 | 5. System testing | Not started | Every criterion marked pass or fail with evidence |
 | 6. Fix and retest | Not started | No Critical or High bugs remain |
 | 7. Review | Not started | Agreed fixes done, all tests pass |
@@ -142,6 +142,20 @@ The user is short on time.
 - **Evidence:** `npm test --prefix server`: 11 files, 225 of 225 passed. This covers AC-25, AC-27, AC-28, AC-29, AC-38 (API, with Critical never covered), AC-43, AC-61, AC-62, AC-49 on the check routes, AC-50, AC-63 and the API half of AC-18 (raw database read).
 - **Not checked by Code0:** trying the check routes by hand against the dev server (user).
 
+### Phase 4, item 5: overrides, release debt and the closing rules (18 Dec 2026)
+
+- **Built with another AI coding tool**, because Code0's allowance ran out. The plan was approved with two new decisions: **D32** (an unfinished check stays blocked) and **D33** (debt follows a secret into new files).
+- **Built:**
+  - `services/debtRules.js` (pure rules), `services/debtStatus.js` (shared names) and `services/debt.js` (all debt writes and their order)
+  - `POST /api/checks/:id/overrides` and `GET /api/projects/:id/debts`
+  - closing fixed debt during a check: `fixed`, `file_removed` and `setting_removed`
+  - `npm run seed --prefix server` (`src/seed/`)
+- **Choices made while building:** an owner is at most 100 characters and a reason at most 500. The debt list shows open debt by due date, then closed debt, newest first.
+- **Problem found in review:** an override could settle a check that had not finished. It now returns 409.
+- **Docs:** D32 and D33 in `SPEC.md`; `DESIGN.md` sections 2, 3, 4, 7 and 8; `TEST_PLAN.md` AC-47, AC-70 and AC-71 (now 71 criteria).
+- **Evidence:** `npm test --prefix server`: 16 files, 302 of 302 passed. No existing test was changed. This covers AC-31 to AC-47, AC-61, AC-62, AC-65 to AC-68, AC-70 and AC-71. Six rules were broken on purpose in a scratch copy, and the tests caught each one.
+- **Not checked:** running the seed script against `releasegate_dev`, and trying the routes by hand (user).
+
 ## Open questions
 
 None.
@@ -156,4 +170,6 @@ None yet.
 
 **Before running tests:** each test run now has its own database (D31), so other runs can't change its data. Still close leftover dev servers: they slowed MongoDB in item 3. A run killed hard can leave an empty `releasegate_<id>_test`, which is safe to drop by hand.
 
-Then Phase 4, item 5: closing debt (Flow B step 4: `fixed`, `file_removed`, `setting_removed`), overrides (`POST /api/checks/:id/overrides`, `isDueDateAllowed`) and `GET /api/projects/:id/debts`. Show the plan and wait for "approved".
+**User checks by hand (item 5):** run `npm run seed --prefix server`, then open `GET /api/projects` and the demo project's `/debts` and `/checks`.
+
+Then Phase 4, item 6: the React pages.

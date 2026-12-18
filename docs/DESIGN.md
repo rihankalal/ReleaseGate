@@ -1,6 +1,6 @@
 # ReleaseGate: design
 
-Phase 2. Written 18 Dec 2026. Decisions `D1`–`D27` are in `SPEC.md` → "Clarifications, risks and edge cases". Criteria `AC-n` are in `TEST_PLAN.md`.
+Phase 2. Written 18 Dec 2026. Decisions `D1`–`D33` are in `SPEC.md` → "Clarifications, risks and edge cases". Criteria `AC-n` are in `TEST_PLAN.md`.
 
 Status: approved 18 Dec 2026, with the user's changes D22–D27. The explanation gate was dropped at the user's request.
 
@@ -44,7 +44,7 @@ There are three layers, and each has one job:
 
 An explicit sub-schema with `strict: 'throw'`, not `Mixed`. A validator requires exactly one of the two shapes:
 
-- Secret: `{ files: [{ file, line }] }`, **every file** where the secret was found in the check that was overridden (D22). The list is not empty.
+- Secret: `{ files: [{ file, line }] }`, **every file** where the secret was found in the check that was overridden (D22), plus any file where a later check finds it (D33). Each file appears once, at its first line. The list is not empty.
 - Env: `{ targetEnvId, setting }`.
 
 **Overdue is never stored.** It is `status = open` and `dueDate < today`. Both are `YYYY-MM-DD` strings, so a plain string comparison is correct.
@@ -100,7 +100,12 @@ Returns new finding objects with `covered = true` when an open debt has the same
 
 ### `isDueDateAllowed(dueDate, today)`
 
-True when `today ≤ dueDate ≤ today + 3 days` (D6).
+True when `dueDate` is a real calendar date and `today ≤ dueDate ≤ today + 3 days` (D6). `2027-02-30` is refused.
+
+### Debt: `debtRules.js` and `debt.js`
+
+- `debtRules.js` is pure: `isDueDateAllowed`, `overrideRefusal`, `locationFor` (D22), `newFilesFor` (D33) and `closeReasonFor` (the table in Flow B step 4).
+- `debt.js` is the only service that writes debts. It owns the write order in section 8: `saveCheck` for a check and `createDebt` for an override. Both finish with the same step, which works out the verdict from the debts open in the database.
 
 ### `todayIST()` (`services/clock.js`)
 
@@ -140,9 +145,10 @@ flowchart TD
     F --> G["4. Decide which open debts close<br/>(fixed / file_removed / setting_removed)"]
     G --> H["5. Mark findings covered by debts still open"]
     H --> I["6. score(findings)<br/>verdict(findings, debts still open, today)"]
-    I --> J[("7a. Save check")]
-    J --> K[("7b. Mark closed debts")]
-    K --> L["8. 201: saved check<br/>no code, no full secrets"]
+    I --> J[("7a. Save check<br/>(blocked, if debts will close)")]
+    J --> K[("7b. Close fixed debts")]
+    K --> M[("7c. Save final verdict")]
+    M --> L["8. 201: saved check<br/>no code, no full secrets"]
 ```
 
 1. **Validate.**
@@ -152,7 +158,7 @@ flowchart TD
    - Any failure returns an error, and nothing else happens.
 2. **Load** the project, all its environments and its open debts.
 3. **Scan.** `secretScan` and `envDrift` produce the findings. Code exists only in memory, only during this request.
-4. **Decide which debts close.** This is rule 3, "close fixed debt first". For each open debt:
+4. **Decide which debts close.** This is rule 3, "close fixed debt first". First, files where an open debt's secret was newly found are added to that debt (D33). Then, for each open debt:
 
    | Debt | Closes when | `closeReason` |
    |---|---|---|
@@ -163,13 +169,12 @@ flowchart TD
 
    Otherwise the debt stays open. A file left out of the check keeps its debt open (AC-40, AC-68).
 
-   **Built in item 5.** In item 4 debt is read-only: every open debt stays open, and step 7b writes nothing.
 5. **Cover.** Each finding whose fingerprint matches a debt that is **still open** gets `covered = true`, except Critical, which is never covered (`markCovered`).
 6. **Score and verdict**, from the findings and the debts still open. Overdue debt closed in step 4 no longer blocks (AC-44).
-7. **Write.** Save the check first, then mark the closed debts with `closedAt` and `closeReason`.
+7. **Write.** If no debt closes, save the check once with its verdict. Otherwise (D32): save it as blocked, mark the closed debts with `closedAt` and `closeReason`, then save the final verdict.
 8. **Respond** 201 with the saved check.
 
-Steps 2–6 work everything out in memory. Only step 7 writes. See "Known limitation: write order" below.
+Only the D33 update in step 4 and step 7 write. See section 8, "Write order".
 
 ### Flow C: Override a finding
 
@@ -177,10 +182,11 @@ Request: `POST /api/checks/:id/overrides` with `{ findingId, owner, reason, dueD
 
 1. **Validate, in this order:**
    - The check exists (404), and it is the project's latest check (409, D11).
+   - The check finished (409, D32).
    - The finding exists on it (404).
    - Critical is refused with its own message (400, AC-31). Medium and Low are refused (400, AC-32).
    - No open debt already has this fingerprint (409, AC-36).
-   - `owner`, `reason` and `dueDate` are present (400, AC-33).
+   - `owner` (at most 100 characters), `reason` (at most 500) and `dueDate` are present (400, AC-33).
    - `isDueDateAllowed(dueDate, today())` (400, AC-34).
 2. **Create the debt.** Copy the finding's type, fingerprint and severity. For a secret, the location lists every finding on this check with the same fingerprint (D22). For an env problem, it is the target and setting.
 3. **Work out this check's verdict again.** Mark the matching findings covered, reload the open debts and call `verdict()`. Save and return 201 with the updated check and the new debt (D2, AC-37).
@@ -190,7 +196,7 @@ Request: `POST /api/checks/:id/overrides` with `{ findingId, owner, reason, dueD
 - `GET /api/projects` and `GET /api/projects/:id` (with environments: names and `isBlank` only, D9).
 - `GET /api/projects/:id/checks`: history, newest first.
 - `GET /api/checks/:id`: one check, so the Result screen survives a refresh.
-- `GET /api/projects/:id/debts`: all debts, with `isOverdue` added when read.
+- `GET /api/projects/:id/debts`: all debts, with `isOverdue` added when read. Open debt comes first, by due date, then closed debt, newest first.
 
 ## 5. Errors, limits and privacy
 
@@ -241,16 +247,20 @@ One error class carries `status`, `message` and `field`. One error middleware tu
   - All timers are never faked, because Mongoose and Supertest rely on real timers.
 - Fake secrets are built by joining strings inside the tests.
 - `npm test` runs every automated test with one command (AC-58).
-- **Seed script:** it finds or creates "Demo project", then deletes and recreates that project's environments, checks and debts, including one debt due two days ago. Running it twice gives the same result (AC-47).
+- **Seed script:** it finds or creates "Demo project", then deletes and recreates that project's environments, checks and debts, including one debt due two days ago. It leaves every other project alone, but the name "Demo project" belongs to the script: a project you made with that name is reset. Run it with `npm run seed --prefix server`. Running it twice gives the same result (AC-47).
 
-## 8. Known limitation: write order
+## 8. Write order
 
-A check is saved (step 7a) **before** its closed debts are marked (step 7b). There are no transactions: a single MongoDB container is not a replica set, and transactions need one.
+There are no transactions: a single MongoDB container is not a replica set, and transactions need one. So every sequence of writes is ordered to leave a failure **blocked**.
 
-If the server or database fails between the two writes:
+| Action | Order | If it fails partway |
+|---|---|---|
+| Check that closes debt (D32) | 1. Add newly found files to open debts (D33)<br>2. Save the check as blocked, "Check did not finish. Run it again."<br>3. Close the debts<br>4. Save the final verdict | After 1: no check was saved, and a debt lists more files, which only makes it harder to close. After 2 or 3: the check stays blocked. Running it again closes what is left. |
+| Check that closes nothing | 1. Add newly found files (D33)<br>2. Save the check with its verdict | As above: no check was saved. |
+| Override | 1. Create the debt<br>2. Save the check's new verdict | The debt exists and the check still says blocked. Overriding again gives 409. The next check counts the debt. |
 
-- The saved check shows a verdict that assumed those debts were closed, but they are still open in the database.
-- The debt list shows them as open. They can still become overdue and block later checks.
-- The next check that covers the same files or the same target environment closes them again. Nothing is lost or wrongly closed. The record is only behind.
+**Two requests at once:**
 
-An override has the same shape: the debt is created first, then the check's verdict is updated. If it fails between them, the debt exists, the check shows its old verdict, and the next check gives the correct verdict.
+- Two overrides of one problem: the unique index on open debts lets only one through. The other gets 409.
+- A debt gains a file (D33) while another check is closing it: the close only applies if the number of files has not changed, so the debt stays open. The final verdict is read from the database, so it counts that debt.
+- A check that closes nothing reads the open debts just before it is saved. If another check closes one of them in that instant, the saved verdict can still count it as open. The next check corrects this. Accepted as a known limitation.

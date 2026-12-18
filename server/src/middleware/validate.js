@@ -200,6 +200,25 @@ export function validateRunCheck(req, res, next) {
   next(problem ?? undefined);
 }
 
+const OVERRIDE_BODY_FIELDS = ['findingId', 'owner', 'reason', 'dueDate'];
+
+/**
+ * POST /api/checks/:id/overrides: the body's shape and findingId only. The controller checks
+ * owner, reason and dueDate, after it knows the finding can be overridden at all (Flow C).
+ */
+export function validateOverride(req, res, next) {
+  const body = req.body;
+  if (!isPlainObject(body) || Object.keys(body).some((f) => !OVERRIDE_BODY_FIELDS.includes(f))) {
+    next(badRequest('Request body may only contain findingId, owner, reason and dueDate'));
+    return;
+  }
+  if (typeof body.findingId !== 'string' || !OBJECT_ID_PATTERN.test(body.findingId)) {
+    next(badRequest('findingId is required and must be a valid id', 'findingId'));
+    return;
+  }
+  next();
+}
+
 /** PUT /api/projects/:id/settings: { settings: [{ name, required }] } (AC-5). */
 export function validateUpdateSettings(req, res, next) {
   const settings = req.body?.settings;

@@ -58,7 +58,7 @@ An override creates the debt, then the verdict for that check is worked out agai
 
 Debt closes when a later check no longer finds the same fingerprint, but only if that check covered the same place:
 
-- **Secret debt:** every file where the secret was found was included in the new check (or listed as removed), and the secret is not found in any submitted file (D22).
+- **Secret debt:** every file where the secret was found, in the overridden check or any later one, was included in the new check (or listed as removed), and the secret is not found in any submitted file (D22, D33).
 - **Env debt:** the same target environment was compared, and the setting is now present and filled in.
 
 Without this rule, leaving a file out of a check would wrongly close its debt.
@@ -155,7 +155,8 @@ Login and roles, GitHub repository import, API change checks, automatic fixes an
 - It cannot tell whether a setting's value is correct.
 - It only checks the code and settings the user provides.
 - Owner names are typed in and not verified, because there is no login.
-- Write order: a check is saved before the debts it closes are marked closed, with no transaction (a single MongoDB container is not a replica set). If the server fails between the two writes, the check shows a verdict that assumed those debts were closed, while they stay open in the database and can still become overdue. The next check covering the same files or target environment closes them. An override has the same shape: the debt is saved, then the check's verdict is updated. See `DESIGN.md` section 8.
+- Write order: there are no transactions, because a single MongoDB container is not a replica set. If the server fails partway, the check is left blocked and must be run again (D32). An override has the same shape: the debt is saved, then the check's verdict. See `DESIGN.md` section 8.
+- A secret debt that lists more than 20 files cannot be closed by submitting them all, because a check takes at most 20 files (D10, D33). Files that were deleted can still be listed in `removedFiles`.
 
 ## Clarifications, risks and edge cases
 
@@ -208,6 +209,8 @@ Details are in `docs/DESIGN.md`.
 | D29 | Env drift gives at most **one finding per setting**, at its highest severity. A required setting that is blank in the target and not in the source gives only High `missing_or_blank`, not also Low `extra_in_target`. | The same idea as D18 for secrets: two findings for one setting inflate the score and make the user deal with the "same" thing twice. The High one decides what the team must do. |
 | D30 | Environment names are **case-insensitive** within a project. Each environment stores `nameKey` (trimmed, spaces collapsed, lowercased), with a unique index on `projectId + nameKey`. The typed `name` is kept for display. A PUT to `production` when `Production` exists replaces that environment in place (same id), and the display name becomes the form typed in that PUT. | "Production" and "production" are the same place to a person. Two environments that look alike would split comparisons and debt. Updating in place keeps env fingerprints, which use the id, stable. |
 | D31 | Each server test run uses **its own database**, `releasegate_<random id>_test` (12 hex characters), made from the base name in `MONGODB_URI_TEST`. It is created when first used and dropped when the run ends, pass or fail. The `_test` guard is checked on the base name, on the run's name before connecting, and again before dropping. No retries or longer timeouts. | Two runs, or a run and a dev server, shared `releasegate_test` and changed each other's data, causing random failures in items 3 and 4. A database per run removes the cause instead of hiding it. |
+| D32 | A check that closes debts is saved as **blocked** first, with the reason "Check did not finish. Run it again.". Then the debts are closed, and the check's real verdict is worked out from the debts still open in the database and saved last. A check that closes nothing is written once. | There are no transactions. With the verdict saved first, a failure before the debts closed could leave a check saying "safe" while its debts were still open. Now a failure between any two writes leaves the check blocked, and running it again finishes the job. |
+| D33 | When a check finds an open secret debt's fingerprint in a file the debt does not list, that file is added to the debt's `location`. This refines D22: "every file" means every file where the secret has been found since the override. | With only the original files listed, a secret moved from `a.js` to `b.js` could have its debt closed by a check that submitted only the clean `a.js`, while `b.js` still leaked. |
 
 ### Data model additions caused by these decisions
 

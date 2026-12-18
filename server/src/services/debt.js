@@ -1,0 +1,120 @@
+// The debt service: the only code that writes debts, and the write order around them
+// (DESIGN section 8). There are no transactions, so every order here fails as "blocked".
+
+import { Check } from '../models/Check.js';
+import { Debt } from '../models/Debt.js';
+import { conflict, notFound } from '../errors.js';
+import { DEBT_STATUS } from './debtStatus.js';
+import { closeReasonFor, locationFor, newFilesFor } from './debtRules.js';
+import { markCovered, score, verdict, VERDICT } from './verdict.js';
+
+const DUPLICATE_KEY_CODE = 11000;
+export const UNFINISHED_REASON = 'Check did not finish. Run it again.';
+
+const openDebtExists = () =>
+  conflict('This problem already has open debt, so it cannot be overridden again');
+
+export async function findOpenDebts(projectId) {
+  return Debt.find({ projectId, status: DEBT_STATUS.OPEN }).lean();
+}
+
+/** D33: an open debt also lists files where its secret turned up later. Can only delay closing. */
+async function trackNewFiles(openDebts, findings) {
+  for (const debt of openDebts) {
+    for (const file of newFilesFor(debt, findings)) {
+      await Debt.updateOne(
+        { _id: debt._id, status: DEBT_STATUS.OPEN, 'location.files.file': { $ne: file.file } },
+        { $push: { 'location.files': file } },
+      );
+    }
+  }
+}
+
+async function closeDebt({ debt, closeReason }) {
+  const files = debt.location.files;
+  await Debt.updateOne(
+    {
+      _id: debt._id,
+      status: DEBT_STATUS.OPEN,
+      // If another check just added a file (D33), this one has not covered it: leave it open.
+      ...(files && { 'location.files': { $size: files.length } }),
+    },
+    { $set: { status: DEBT_STATUS.CLOSED, closeReason, closedAt: new Date() } },
+  );
+}
+
+/** Works out a saved check's verdict from the debts open in the database now, and saves it. */
+async function settleVerdict(check, today) {
+  const openDebts = await findOpenDebts(check.projectId);
+  const findings = markCovered(check.toObject().findings, openDebts);
+  const settled = await Check.findByIdAndUpdate(
+    check._id,
+    { $set: { findings, ...verdict(findings, openDebts, today) } },
+    { returnDocument: 'after', runValidators: true },
+  );
+  if (!settled) throw notFound('Check not found', 'id');
+  return settled;
+}
+
+/**
+ * Saves a check and closes the debts it fixes (Flow B steps 4 to 7).
+ * When debts close, the check is saved as blocked first and gets its real verdict last (D32).
+ * @param {{ projectId: unknown, sourceEnvId: unknown, targetEnvId: unknown,
+ *   filesChecked: string[], filesRemoved: string[] }} details
+ * @param {object[]} findings from secretScan and envDrift
+ * @param {{ settings: object[], environments: object[], target: object }} envContext
+ * @param {string} today YYYY-MM-DD in IST
+ */
+export async function saveCheck(details, findings, envContext, today) {
+  const openDebts = await findOpenDebts(details.projectId);
+  await trackNewFiles(openDebts, findings);
+
+  const { filesChecked, filesRemoved } = details;
+  const context = { ...envContext, findings, filesChecked, filesRemoved };
+  const closing = openDebts
+    .map((debt) => ({ debt, closeReason: closeReasonFor(debt, context) }))
+    .filter(({ closeReason }) => closeReason !== null);
+
+  const covered = markCovered(findings, openDebts);
+  const result =
+    closing.length > 0
+      ? { verdict: VERDICT.BLOCKED, blockingReasons: [UNFINISHED_REASON] }
+      : verdict(covered, openDebts, today);
+  const check = await Check.create({ ...details, findings: covered, score: score(findings), ...result });
+  if (closing.length === 0) return check;
+
+  for (const item of closing) await closeDebt(item);
+  return settleVerdict(check, today);
+}
+
+/**
+ * Creates the debt for an override, then works out the check's verdict again (Flow C, D2).
+ * The debt is saved first: if the second write fails, the check still says blocked.
+ * @param {object} check the project's latest check
+ * @param {object} finding a High finding on it
+ * @param {{ owner: string, reason: string, dueDate: string }} promise
+ * @param {string} today YYYY-MM-DD in IST
+ */
+export async function createDebt(check, finding, promise, today) {
+  let debt;
+  try {
+    debt = await Debt.create({
+      projectId: check.projectId,
+      checkId: check._id,
+      findingType: finding.type,
+      fingerprint: finding.fingerprint,
+      severity: finding.severity,
+      location: locationFor(finding, check),
+      ...promise,
+    });
+  } catch (err) {
+    // Two overrides at once: the unique index lets only one through (AC-36).
+    if (err?.code === DUPLICATE_KEY_CODE) throw openDebtExists();
+    throw err;
+  }
+  return { debt, check: await settleVerdict(check, today) };
+}
+
+export async function assertNoOpenDebt(projectId, fingerprint) {
+  if (await Debt.exists({ projectId, fingerprint, status: DEBT_STATUS.OPEN })) throw openDebtExists();
+}

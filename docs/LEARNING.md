@@ -176,3 +176,24 @@ When a team ships with a known High problem, the app records it as debt with an 
    A score mixes things together: five Low findings score 15, one High scores 25, but the High one is the real risk. The verdict uses clear rules ("any uncovered High blocks"), so a team can't hide a serious problem by having few others, and the reason can be named exactly. The score is just a quick way to compare checks.
 2. *Two test runs shared one database and failed at random. Why give each run its own database instead of adding retries?*
    Retries hide the cause: a test could still pass on wrong data, and a real bug would look like "just flaky". With its own database, nothing outside the run can touch its data, so a failure means something real. The `_test` name guard is still checked before connecting and before dropping, so a bad setting can never wipe real data.
+
+## Phase 4, item 5: overrides, release debt and the closing rules
+
+**What it does:** `POST /api/checks/:id/overrides` accepts a High problem for at most 3 days and records it as debt. Every later check closes the debts it proves are fixed, then blocks if any debt is overdue. `GET /api/projects/:id/debts` lists the debt, and `npm run seed --prefix server` makes a demo project with overdue debt.
+
+**How it works, simply:**
+- **Override:** only a High finding on the latest check. It needs an owner, a reason and a real date from today to today + 3 in IST. The debt is saved, then the same check's verdict is worked out again.
+- **No repeat overrides:** the code looks for open debt first, and a unique database index catches two requests that arrive together. Both give 409.
+- **Closing a secret debt:** every file it lists must be in the check (or listed as removed), and the secret must be in none of the submitted files. Leaving a file out never closes it.
+- **Closing a setting debt:** the same target environment now has a value (`fixed`), or the setting is optional and in no environment at all (`setting_removed`).
+- **A secret that moves (D33):** if a later check finds it in a new file, that file joins the debt's list.
+- **Order matters:** fixed debt closes first, then overdue debt is looked for. So the check that fixes overdue debt is not blocked by it.
+- **Failing safely (D32):** a check that closes debt is saved as blocked, then the debts close, then the real verdict is saved. A crash at any point leaves "blocked".
+- **Pure rules, separate writes:** `debtRules.js` decides and `debt.js` saves, so the rules are tested without a database.
+
+**Interview questions**
+
+1. *You have no transactions. How do you stop a crash from letting a bad release through?*
+   I chose the order of the writes so that every half-finished state is the safe one. A check that closes debt is saved as "blocked, did not finish" before anything else changes, and its real verdict is written last, from what is really in the database. For an override, the debt is saved before the verdict changes. Tests force a failure between the writes and check that the result is still blocked, and that running the check again recovers.
+2. *Why check for open debt in code if the unique index already prevents duplicates?*
+   They do different jobs. The check in code gives a clear message in the normal case. But two requests can both pass it at the same moment, before either has saved. Only the database can settle that, so the index is the real guarantee, and its error is turned into the same 409 message.

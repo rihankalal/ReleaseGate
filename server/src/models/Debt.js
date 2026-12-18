@@ -1,12 +1,6 @@
 import mongoose from 'mongoose';
 import { SEVERITY } from '../services/severity.js';
-
-export const DEBT_STATUS = Object.freeze({ OPEN: 'open', CLOSED: 'closed' });
-export const CLOSE_REASON = Object.freeze({
-  FIXED: 'fixed',
-  FILE_REMOVED: 'file_removed',
-  SETTING_REMOVED: 'setting_removed',
-});
+import { CLOSE_REASON, DEBT_STATUS } from '../services/debtStatus.js';
 
 const DUE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -40,6 +34,12 @@ export function isValidLocation(location) {
   return hasTarget && hasSetting && !(location.files?.length > 0);
 }
 
+function locationToJSON({ files, targetEnvId, setting }) {
+  return files?.length > 0
+    ? { files: files.map(({ file, line }) => ({ file, line })) }
+    : { targetEnvId: String(targetEnvId), setting };
+}
+
 const debtSchema = new mongoose.Schema(
   {
     projectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', required: true },
@@ -62,7 +62,26 @@ const debtSchema = new mongoose.Schema(
     closeReason: { type: String, enum: Object.values(CLOSE_REASON) },
     closedAt: Date,
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    toJSON: {
+      transform: (doc, ret) => ({
+        id: String(ret._id),
+        projectId: String(ret.projectId),
+        checkId: String(ret.checkId),
+        findingType: ret.findingType,
+        severity: ret.severity,
+        location: locationToJSON(ret.location),
+        owner: ret.owner,
+        reason: ret.reason,
+        dueDate: ret.dueDate,
+        status: ret.status,
+        closeReason: ret.closeReason, // left out of the JSON while the debt is open
+        closedAt: ret.closedAt,
+        createdAt: ret.createdAt,
+      }),
+    },
+  },
 );
 
 // A problem can have at most one open debt (AC-36). Closed debts don't count.

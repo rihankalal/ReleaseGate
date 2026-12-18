@@ -15,7 +15,7 @@ ReleaseGate checks a release before it goes live. It scans pasted or uploaded co
 - **Auto (unit):** an automated test of a pure function, with no database.
 - **Auto (API):** an automated test through HTTP with Supertest, against a separate test database.
 - **Manual:** a person follows the steps and records what they see.
-- `D1`–`D30` refer to decisions in `SPEC.md` → "Clarifications, risks and edge cases". The design is in `DESIGN.md`.
+- `D1`–`D33` refer to decisions in `SPEC.md` → "Clarifications, risks and edge cases". The design is in `DESIGN.md`.
 - IDs never change once written. Criteria added later get the next free number and sit in their topic's table, so numbers are not always in order.
 - Status starts empty. In Phase 5 each criterion gets **Pass** or **Fail** and a pointer to its evidence.
 
@@ -108,7 +108,9 @@ All date tests use a controlled "today", never real waiting.
 | AC-44 | A check that fixes overdue debt closes it first and is not blocked by it. | Auto (API) | |
 | AC-45 | A problem that was fixed and returns is a new problem and can be overridden again. | Auto (API) | |
 | AC-46 | `GET /api/projects/:id/debts` lists open, overdue and closed debt, with closing date and reason (`fixed`, `file_removed` or `setting_removed`). | Auto (API) | |
-| AC-47 | The seed script creates a demo project with overdue debt, and running it twice does not create duplicates. | Manual | |
+| AC-47 | The seed script creates a demo project with overdue debt, and running it twice does not create duplicates. | Auto (API) + Manual (run the script) | |
+| AC-70 | If the server fails while closing debt or before the final verdict is saved, the check is left **Blocked** with "Check did not finish. Run it again.". Running it again gives the correct verdict (D32). If it fails after an override's debt is saved, the check stays **Blocked**. | Auto (API) | |
+| AC-71 | When a later check finds an open debt's secret in a new file, that file is added to the debt, and the debt does not close until the new file is also covered (D33). | Auto (API) | |
 
 ### Validation and errors
 

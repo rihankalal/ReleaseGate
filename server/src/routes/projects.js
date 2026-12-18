@@ -7,6 +7,7 @@ import {
 } from '../controllers/projects.js';
 import { putEnvironment } from '../controllers/environments.js';
 import { runCheck, listChecks } from '../controllers/checks.js';
+import { listDebts } from '../controllers/debts.js';
 import {
   validateObjectId,
   validateCreateProject,
@@ -31,5 +32,6 @@ router.put(
 );
 router.post('/:id/checks', validateObjectId('id'), validateRunCheck, runCheck);
 router.get('/:id/checks', validateObjectId('id'), listChecks);
+router.get('/:id/debts', validateObjectId('id'), listDebts);
 
 export default router;
