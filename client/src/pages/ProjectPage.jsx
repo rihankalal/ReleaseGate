@@ -52,20 +52,6 @@ function useFocusWhenReady(ready) {
   return heading;
 }
 
-function Step({ title, locked = false, headingRef, children }) {
-  return (
-    <section className="step" aria-label={title}>
-      <div className="step-head">
-        <h2 ref={headingRef} tabIndex={-1}>
-          {title}
-        </h2>
-        {locked && <span className="tag tone-grey">Locked until step 1 is done</span>}
-      </div>
-      {children}
-    </section>
-  );
-}
-
 function SavedEnvironments({ environments }) {
   return (
     <div className="block" role="status">
@@ -111,7 +97,8 @@ export function ProjectPage() {
         <Stepper ready={ready} />
       </header>
       <div className="steps">
-        <Step title="1. Add environments">
+        {/* No heading: the stepper just above already names this step. */}
+        <section className="step" aria-label="Add environments">
           <SavedEnvironments environments={environments} />
           {ready ? (
             <p>
@@ -122,10 +109,16 @@ export function ProjectPage() {
               <EnvForm key={id} projectId={id} environments={environments} onSaved={reload} />
             </div>
           )}
-        </Step>
-        <Step title="2. Run a check" locked={!ready} headingRef={runHeading}>
+        </section>
+        <section className="step" aria-labelledby="run-a-check">
+          <div className="step-head">
+            <h2 id="run-a-check" ref={runHeading} tabIndex={-1}>
+              Run a check
+            </h2>
+            {!ready && <span className="tag tone-grey">Locked until step 1 is done</span>}
+          </div>
           <CheckForm key={id} project={project} debtFiles={filesWithOpenDebt(debts)} />
-        </Step>
+        </section>
       </div>
     </>
   );

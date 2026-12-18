@@ -38,10 +38,10 @@
   border: 1px solid var(--tone);
   border-radius: 10px;
 }
-/* Grey on the grey page would nearly disappear. */
+/* A grey wash on the grey page would nearly disappear. */
 .verdict.tone-grey {
   background: var(--sheet);
-  border-width: 2px;
+  border-color: var(--field-line);
 }
 .verdict h1 {
   font-size: clamp(1.9rem, 6vw, 2.75rem);
@@ -71,17 +71,21 @@
   color: var(--tone);
 }
 .gate {
-  width: 8.5rem;
+  width: 7.75rem;
 }
 .gate-badge {
   fill: var(--badge);
 }
 /* Moves the middle of the drawing to the middle of the badge, for each arm position. */
 .gate-drawing {
-  transform: translate(75px, 75px) scale(var(--gate-scale, 1)) translate(var(--gate-x, -67px), var(--gate-y, -66px));
+  transform: translate(68px, 68px) scale(var(--gate-scale, 1)) translate(var(--gate-x, -67px), var(--gate-y, -61px));
 }
 .gate-post {
   fill: var(--ink);
+}
+/* The post the arm rests on. With the arm up, it would pull the drawing off centre. */
+.verdict:is(.tone-amber, .tone-green) .gate-rest {
+  display: none;
 }
 .gate-arm {
   transform: rotate(var(--arm, 0deg));
@@ -101,17 +105,17 @@
   --arm: -32deg;
   --gate-scale: 0.95;
   --gate-x: -60px;
-  --gate-y: -42px;
+  --gate-y: -34px;
 }
 .verdict.tone-green {
   --arm: -78deg;
   --gate-scale: 0.84;
   --gate-x: -28px;
-  --gate-y: -17px;
+  --gate-y: -11px;
 }
 @media (min-width: 46rem) {
   .gate {
-    width: 10.5rem;
+    width: 9.5rem;
   }
   .verdict {
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -212,7 +216,7 @@
   gap: 0.9rem 1.5rem;
   padding: 1rem 1.1rem;
   background: var(--sheet);
-  border: 1px solid var(--tone);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
 }
 .callout p {
@@ -222,4 +226,18 @@
   margin-top: 0.5rem;
   padding-top: 1rem;
   border-top: 1px solid var(--line);
+}
+
+/* Past checks, on the Debt page */
+.past-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 1rem;
+  align-items: center;
+}
+.past-check > :nth-child(even) {
+  justify-self: end;
+}
+.past-check strong {
+  overflow-wrap: anywhere;
 }

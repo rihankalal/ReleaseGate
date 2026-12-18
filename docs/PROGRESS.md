@@ -189,7 +189,8 @@ The user is short on time.
 - **First run:** a welcome line and stepper, the drop area before the paste box, dots in place of `.env` values, and step 2 locked until two environments exist.
 - **Debt page:** overdue debt looks like Blocked and says how many days late it is.
 - **Phone (390 px):** cards stack and buttons are full width.
-- **Evidence:** 335 server and 89 client tests, and the browser run in `TEST_PLAN.md` section 7.
+- **Second round (6 points):** the gate is centred in a smaller circle, banner borders are 1px, the repeated first-run heading is gone, past checks show their environments and seconds with one View link, and open debt has a "Run a check to close this" button that says what to fix first.
+- **Evidence:** 335 server and 92 client tests, and the browser run in `TEST_PLAN.md` section 7.
 
 ## Open questions
 

@@ -2,7 +2,7 @@
 :root {
   font: 16px/1.55 var(--sans);
   color: var(--ink);
-  background: var(--ground);
+  background: var(--bg);
   scroll-padding: 1rem 0 6rem; /* keeps a focused field clear of the sticky bar */
 }
 * {

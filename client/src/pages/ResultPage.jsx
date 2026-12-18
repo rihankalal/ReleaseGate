@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api/client.js';
 import { useLoad } from '../hooks/useLoad.js';
-import { addCodePath } from '../components/CheckForm.jsx';
+import { checkAgainPath } from '../components/CheckForm.jsx';
 import { CheckCards } from '../components/CheckCard.jsx';
 import { FindingList } from '../components/FindingRow.jsx';
 import { Empty, ErrorBox, Loading } from '../components/States.jsx';
@@ -51,7 +51,7 @@ function SkippedScan({ check }) {
       <p>
         <strong>Your code was not scanned.</strong> Add your code files to look for leaked keys and passwords.
       </p>
-      <Link className="button" to={addCodePath(check)}>
+      <Link className="button" to={checkAgainPath(check)}>
         Add code files
       </Link>
     </div>

@@ -176,7 +176,7 @@ Empty forms; invalid and unknown ids; very large text; more than 20 files; dupli
 
 Run again after the redesign. All 74 criteria and all 6 workflow steps pass.
 
-- **Automated:** 335 server tests and 89 client tests.
+- **Automated:** 335 server tests and 92 client tests.
 - **Browser run:** a script served the built client and the server on a throwaway `_test` database, and used them in headless Chrome at 1280 px and 390 px (375 px before the UI polish). It did MW-1 to MW-6 and checked AC-11, AC-30, AC-53 to AC-56, AC-73 and AC-74.
 - **Accessibility:** axe-core found no problems against WCAG 2.2 A and AA on any screen at both sizes, contrast included. With the keyboard only, the run created a project and two environments, ran a check and overrode a problem. Tab reached every control on all five screens, each one showed a focus ring, and the Run check bar never covered it. No real screen reader was used.
 - **Still to do:** A person should still look at the screens once.

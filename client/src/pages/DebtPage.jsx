@@ -1,9 +1,10 @@
 import { Link, useParams } from 'react-router';
 import { api } from '../api/client.js';
 import { useLoad } from '../hooks/useLoad.js';
+import { checkAgainPath } from '../components/CheckForm.jsx';
 import { Empty, ErrorBox, Loading } from '../components/States.jsx';
 import { VerdictTag } from '../components/VerdictBanner.jsx';
-import { daysLate, formatDay, formatTime } from '../utils/dates.js';
+import { daysLate, formatDay, formatTime, formatTimeWithSeconds } from '../utils/dates.js';
 import { CLOSE_REASON_LABELS, count, findingLabel } from '../utils/labels.js';
 
 function DebtTag({ debt }) {
@@ -12,9 +13,38 @@ function DebtTag({ debt }) {
   return <span className="tag tag-strong">Overdue, {count(daysLate(debt.dueDate), 'day')} late</span>;
 }
 
-function Debt({ debt, environments }) {
+const envName = (environments, id) => environments.find((env) => env.id === id)?.name ?? 'Unknown';
+
+/** What to fix, and the check that proves it. A check alone does not close a debt. */
+function NextStep({ debt, check, target }) {
+  const { files, setting } = debt.location;
+  return (
+    <>
+      <p>
+        {files ? (
+          <>Remove the secret from {files.length === 1 ? 'this file' : 'these files'}, then check {files.length === 1 ? 'it' : 'them all'} again.</>
+        ) : (
+          <>
+            Give <code>{setting}</code> a value in <Link to={`/projects/${debt.projectId}/environments`}>{target}</Link>, then
+            check again.
+          </>
+        )}
+      </p>
+      <div className="actions">
+        <Link
+          className={debt.isOverdue ? 'button' : 'button quiet'}
+          to={check ? checkAgainPath(check) : `/projects/${debt.projectId}`}
+        >
+          Run a check to close this
+        </Link>
+      </div>
+    </>
+  );
+}
+
+export function Debt({ debt, check, environments }) {
   const { files, targetEnvId, setting } = debt.location;
-  const target = environments.find((env) => env.id === targetEnvId)?.name ?? 'the target';
+  const target = envName(environments, targetEnvId);
   return (
     <li className={debt.isOverdue ? 'finding overdue tone-red' : 'finding'}>
       <div className="finding-head">
@@ -33,11 +63,12 @@ function Debt({ debt, environments }) {
           ? `${debt.isOverdue ? 'Was due' : 'Fix by'} ${formatDay(debt.dueDate)}`
           : `${CLOSE_REASON_LABELS[debt.closeReason] ?? 'Closed'}, ${formatTime(debt.closedAt)}`}
       </p>
+      {debt.status === 'open' && <NextStep debt={debt} check={check} target={target} />}
     </li>
   );
 }
 
-function DebtList({ title, debts, environments, empty }) {
+function DebtList({ title, debts, checks, environments, empty }) {
   return (
     <section className="block">
       <h2>{title}</h2>
@@ -46,7 +77,12 @@ function DebtList({ title, debts, environments, empty }) {
       ) : (
         <ul className="findings">
           {debts.map((debt) => (
-            <Debt key={debt.id} debt={debt} environments={environments} />
+            <Debt
+              key={debt.id}
+              debt={debt}
+              check={checks.find((check) => check.id === debt.checkId)}
+              environments={environments}
+            />
           ))}
         </ul>
       )}
@@ -54,17 +90,27 @@ function DebtList({ title, debts, environments, empty }) {
   );
 }
 
-function History({ checks }) {
+export function History({ checks, environments }) {
   if (checks.length === 0) return <Empty>No checks yet. Run one from the project page.</Empty>;
   return (
     <ul className="list">
-      {checks.map((check) => (
-        <li key={check.id} className="row">
-          <Link to={`/checks/${check.id}`}>{formatTime(check.createdAt)}</Link>
-          <span className="hint">{count(check.findings.filter((finding) => !finding.expected).length, 'problem')}</span>
-          <VerdictTag verdict={check.verdict} />
-        </li>
-      ))}
+      {checks.map((check) => {
+        const route = `${envName(environments, check.sourceEnvId)} → ${envName(environments, check.targetEnvId)}`;
+        const time = formatTimeWithSeconds(check.createdAt);
+        const problems = check.findings.filter((finding) => !finding.expected).length;
+        return (
+          <li key={check.id} className="past-check">
+            <strong>{route}</strong>
+            <VerdictTag verdict={check.verdict} />
+            <span className="hint">
+              {time} · {count(problems, 'problem')}
+            </span>
+            <Link to={`/checks/${check.id}`} aria-label={`View check, ${route}, ${time}`}>
+              View
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -93,19 +139,21 @@ export function DebtPage() {
           <DebtList
             title="Open debt"
             debts={debts.filter((debt) => debt.status === 'open')}
+            checks={checks}
             environments={project.environments}
             empty="No open debt."
           />
           <DebtList
             title="Closed debt"
             debts={debts.filter((debt) => debt.status === 'closed')}
+            checks={checks}
             environments={project.environments}
             empty="Nothing closed yet. Debt closes when a check proves the problem is fixed."
           />
         </div>
         <section className="block">
           <h2>Check history</h2>
-          <History checks={checks} />
+          <History checks={checks} environments={project.environments} />
         </section>
       </div>
     </>

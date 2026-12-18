@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
+import { Debt, History } from '../pages/DebtPage.jsx';
 import { CheckCards } from './CheckCard.jsx';
 import { EnvForm, SendPreview } from './EnvForm.jsx';
 import { FindingList, FindingRow } from './FindingRow.jsx';
@@ -126,5 +127,51 @@ describe('EnvForm', () => {
     expect(html).toContain('Names only.');
     expect(html).toContain('<code>DB_URL</code> (set)');
     expect(html).toContain('<code>API_KEY</code> (blank)');
+  });
+});
+
+describe('Debt page', () => {
+  const environments = [
+    { id: 'dev', name: 'Development' },
+    { id: 'prod', name: 'Production' },
+  ];
+  const check = (id, createdAt) => ({
+    id,
+    projectId: 'p1',
+    sourceEnvId: 'dev',
+    targetEnvId: 'prod',
+    verdict: 'blocked',
+    findings: [],
+    createdAt,
+  });
+  const debt = {
+    id: 'd1',
+    projectId: 'p1',
+    findingType: 'missing_or_blank',
+    location: { targetEnvId: 'prod', setting: 'DB_URL' },
+    owner: 'Asha',
+    reason: 'Not ready',
+    dueDate: '2026-12-16',
+    status: 'open',
+    isOverdue: true,
+  };
+
+  it('open debt links to a check of the same two environments', () => {
+    const html = render(<Debt debt={debt} check={check('c1')} environments={environments} />);
+    expect(html).toContain('Run a check to close this');
+    expect(html).toContain('href="/projects/p1?from=dev&amp;to=prod#code-files"');
+  });
+
+  it('closed debt has no button', () => {
+    const closed = { ...debt, status: 'closed', isOverdue: false, closeReason: 'fixed', closedAt: '2026-12-18T12:00:00Z' };
+    expect(render(<Debt debt={closed} check={check('c1')} environments={environments} />)).not.toContain('Run a check');
+  });
+
+  it('two checks in one minute can be told apart', () => {
+    const checks = [check('c1', '2026-12-18T17:29:05Z'), check('c2', '2026-12-18T17:29:41Z')];
+    const html = render(<History checks={checks} environments={environments} />);
+    expect(html).toContain('Development → Production');
+    expect(html).toContain('22:59:05');
+    expect(html).toContain('22:59:41');
   });
 });

@@ -3,7 +3,7 @@
   color-scheme: light;
 
   /* Surfaces and text */
-  --ground: #eef1f0;
+  --bg: #eef1f0; /* the page, on every screen */
   --sheet: #ffffff;
   --ink: #18211f;
   --ink-soft: #3a4743;

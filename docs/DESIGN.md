@@ -258,7 +258,7 @@ One error class carries `status`, `message` and `field`. One error middleware tu
 - **Colours** are in `styles/tokens.css` only. Red, amber, green and grey each have one meaning, and every status also has a word or an icon, so colour is never the only sign.
 - **Form errors** show next to the field once the user leaves it or submits. The error takes the hint's place, so the page does not move under the mouse.
 - **Values on screen:** the `.env` box shows the real text only while it is in use. After that, `maskEnv` shows dots in place of every value. Saved values can't be shown at all, because they were never sent, so the Environments page shows dots for a setting that has one.
-- **A skipped scan** has an "Add code files" button. It opens the check form with the same two environments chosen (`?from=…&to=…`) and the file area in focus.
+- **A skipped scan** has an "Add code files" button. It opens the check form with the same two environments chosen (`?from=…&to=…`) and the file area in focus. "Run a check to close this" on open debt works the same way, and says what to fix first, because a check alone closes nothing.
 - **File limits** are checked in the browser too, so a file that is too big is named before anything is sent. The server's check is still the rule.
 - **Screen readers:** focus moves to the verdict when a result opens. After an override or an expected mark, the new verdict is announced.
 - Override and Mark as expected are offered only on the latest check. An older check links to the latest one (D11).

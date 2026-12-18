@@ -1,10 +1,12 @@
-/** The barrier in the verdict banner, on a round badge. CSS turns the arm for each verdict (styles/result.css). */
+/** The barrier in the verdict banner, on a round badge. CSS turns the arm for each verdict, and shows the
+ * second post only while the arm rests on it (styles/result.css). */
 export function GateIcon() {
   return (
-    <svg className="gate" viewBox="0 0 150 150" aria-hidden="true">
-      <circle className="gate-badge" cx="75" cy="75" r="75" />
+    <svg className="gate" viewBox="0 0 136 136" aria-hidden="true">
+      <circle className="gate-badge" cx="68" cy="68" r="68" />
       <g className="gate-drawing">
-        <rect className="gate-post" x="10" y="44" width="14" height="46" rx="2" />
+        <rect className="gate-post" x="10" y="44" width="14" height="36" rx="2" />
+        <rect className="gate-post gate-rest" x="113" y="56" width="10" height="24" rx="2" />
         <g className="gate-arm">
           <rect x="17" y="46" width="108" height="11" rx="2" />
           <path d="M40 46h12l-6 11H34zM66 46h12l-6 11H60zM92 46h12l-6 11H86z" />

@@ -17,14 +17,16 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
   month: 'short',
   year: 'numeric',
 });
-const DAY_TIME = new Intl.DateTimeFormat('en-GB', {
+const DAY_TIME_OPTIONS = {
   timeZone: TIME_ZONE,
   day: 'numeric',
   month: 'short',
   year: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
-});
+};
+const DAY_TIME = new Intl.DateTimeFormat('en-GB', DAY_TIME_OPTIONS);
+const DAY_TIME_SECONDS = new Intl.DateTimeFormat('en-GB', { ...DAY_TIME_OPTIONS, second: '2-digit' });
 
 /** @returns {{ min: string, max: string }} YYYY-MM-DD, today to today + 3 in IST (no DST there) */
 export function dueDateRange(now = new Date()) {
@@ -43,3 +45,6 @@ export const daysLate = (dueDate, now = new Date()) =>
 
 /** An ISO time -> "18 Dec 2026, 17:40" in IST */
 export const formatTime = (iso) => DAY_TIME.format(new Date(iso));
+
+/** The same with seconds, to tell apart two checks run in one minute. */
+export const formatTimeWithSeconds = (iso) => DAY_TIME_SECONDS.format(new Date(iso));

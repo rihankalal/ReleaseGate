@@ -10,11 +10,11 @@ import { ErrorBox, Field, RequiredHint } from './States.jsx';
 
 export const ENVIRONMENTS_NEEDED = 2;
 
-/** Where "Add code files" goes: the same two environments, ready for files. */
-export const addCodePath = ({ projectId, sourceEnvId, targetEnvId }) =>
+/** The check form with the same two environments as an earlier check, ready for files. */
+export const checkAgainPath = ({ projectId, sourceEnvId, targetEnvId }) =>
   `/projects/${projectId}?from=${sourceEnvId}&to=${targetEnvId}#${CODE_FILES_ID}`;
 
-/** Coming from "Add code files", go straight to the file area. */
+/** Coming from a checkAgainPath link, go straight to the file area. */
 function useStartAtFiles() {
   const { hash } = useLocation();
   useEffect(() => {
