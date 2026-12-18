@@ -6,12 +6,14 @@ import {
   updateSettings,
 } from '../controllers/projects.js';
 import { putEnvironment } from '../controllers/environments.js';
+import { runCheck } from '../controllers/checks.js';
 import {
   validateObjectId,
   validateCreateProject,
   validateUpdateSettings,
   validateEnvironmentName,
   validatePutEnvironment,
+  validateRunCheck,
 } from '../middleware/validate.js';
 
 const router = Router();
@@ -27,5 +29,6 @@ router.put(
   validatePutEnvironment,
   putEnvironment,
 );
+router.post('/:id/checks', validateObjectId('id'), validateRunCheck, runCheck);
 
 export default router;
