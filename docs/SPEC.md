@@ -58,7 +58,7 @@ An override creates the debt, then the verdict for that check is worked out agai
 
 Debt closes when a later check no longer finds the same fingerprint, but only if that check covered the same place:
 
-- **Secret debt:** the original file was included in the new check, and the secret is not found in any submitted file.
+- **Secret debt:** every file where the secret was found was included in the new check (or listed as removed), and the secret is not found in any submitted file (D22).
 - **Env debt:** the same target environment was compared, and the setting is now present and filled in.
 
 Without this rule, leaving a file out of a check would wrongly close its debt.
@@ -107,6 +107,9 @@ client/
     utils/         parseEnv (removes values)
 docs/
   SPEC.md
+  DESIGN.md
+  TEST_PLAN.md
+  PROGRESS.md
   CODE0_LOG.md
 ```
 
@@ -114,7 +117,7 @@ The services do not import Express. `secretScan`, `envDrift` and `verdict` are p
 
 ## Tech stack
 
-React with Vite, Node.js, Express, MongoDB, Mongoose, Vitest and Supertest.
+React with Vite, Node.js, Express, MongoDB, Mongoose, Vitest and Supertest. MongoDB runs in Docker (D25).
 
 ## Tests that must pass
 
@@ -152,6 +155,7 @@ Login and roles, GitHub repository import, API change checks, automatic fixes an
 - It cannot tell whether a setting's value is correct.
 - It only checks the code and settings the user provides.
 - Owner names are typed in and not verified, because there is no login.
+- Write order: a check is saved before the debts it closes are marked closed, with no transaction (a single MongoDB container is not a replica set). If the server fails between the two writes, the check shows a verdict that assumed those debts were closed, while they stay open in the database and can still become overdue. The next check covering the same files or target environment closes them. An override has the same shape: the debt is saved, then the check's verdict is updated. See `DESIGN.md` section 8.
 
 ## Clarifications, risks and edge cases
 
@@ -164,7 +168,7 @@ Added in Phase 1. These settle points the sections above leave open. They do not
 | D1 | Env drift has one problem type for required settings: `missing_or_blank`. The env fingerprint uses project, target environment, `missing_or_blank` and the setting name. Env debt closes only when the same target environment is compared and the setting is present and not blank (or by D21, added later). | With separate "missing" and "blank" types, a setting that went from missing to blank would change fingerprint and wrongly close its debt. |
 | D2 | An override creates the debt and the same check's verdict is worked out again and returned. In later checks, open debt with a matching fingerprint covers that finding. | Matches the Verdict section. The user sees "Released with debt" straight away and does not override the same problem on every check. |
 | D3 | Safe means no blocking findings and no open debt anywhere in the project. | Same as the Verdict section. Simple to explain and strict. |
-| D4 | A check request may include `removedFiles`, a list of file names the user says were deleted. Secret debt whose original file is on that list closes with reason `file_removed` if the secret is not found in any submitted file. No new route. | Without it, debt on a deleted or renamed file could never close and, once overdue, would block the project forever. **The app trusts the user's statement**, which is a known limitation. |
+| D4 | A check request may include `removedFiles`, a list of file names the user says were deleted. Secret debt whose original file is on that list closes with reason `file_removed` if the secret is not found in any submitted file (refined by D22: every original file must be submitted or removed). No new route. | Without it, debt on a deleted or renamed file could never close and, once overdue, would block the project forever. **The app trusts the user's statement**, which is a known limitation. |
 | D5 | A setting name seen for the first time in any environment is added to the project's settings as **required**. The user can mark it optional. | Safe by default. A forgotten setting blocks rather than slips through. |
 | D6 | A due date is a calendar date (`YYYY-MM-DD`). Allowed: today to today + 3, both included. Debt is overdue once its due date has ended. "Today" is always worked out in IST (`Asia/Kolkata`), on the server. | Removes time-zone surprises. The server, not the browser, decides the date, so the user cannot bend it. |
 | D7 | Secret severity. **Critical:** AWS access key ID, private key block, GitHub token, Stripe live secret key, Slack token. **High:** Google API key, and a hardcoded password. **Medium:** random-looking string. | Google API keys are High because some are meant to be public in browser code. A hardcoded password matches "a password written in the code" in the Severity table. |
@@ -183,10 +187,26 @@ Added in Phase 1. These settle points the sections above leave open. They do not
 | D20 | Placeholder passwords (D16) must match the **whole** value, ignoring case. `example` and `EXAMPLE` are ignored; `myexample99` is still reported. A value inside `< >` counts as a placeholder only when the whole value is wrapped in `< >`. | A partial match would let a real password hide by containing a placeholder word. |
 | D21 | Env debt also closes, with `closeReason: "setting_removed"`, when both are true: (1) the setting is marked optional, and (2) the setting is not in any of the project's environments (not even blank). This happens during the next check against the same target environment, in the "close fixed debt first" step of rule 3. No new route. **The app trusts what the user enters**, as with `removedFiles` (D4). | Without it, debt on a setting the team truly no longer needs could only close by adding a dummy value, and once overdue would block every release. Requiring both conditions means marking optional alone is still not enough (D19). |
 
+### Decisions from Phase 2 design (18 Dec 2026)
+
+Details are in `docs/DESIGN.md`.
+
+| # | Decision | Why |
+|---|---|---|
+| D22 | Secret debt `location` lists **every** file where the secret was found in the overridden check. The debt closes only if every one of those files was submitted or listed in `removedFiles`, and the secret is not found in any submitted file. `closeReason` is `file_removed` if at least one of those files was in `removedFiles`, otherwise `fixed`. This refines D4. | With only the first file stored, fixing that file while leaving the other one out of the check would wrongly close the debt. |
+| D23 | Env drift gives a High `missing_or_blank` finding for **every setting marked required in the project** that is missing or blank in the target, even if it is not in the source environment. `optional_missing` (Low) is an optional setting in the source that is missing from the target. `extra_in_target` (Low) is a setting in the target that is not in the source. | A required setting is required wherever it was first seen. Checking only the source's names would let a required setting slip through when the source also lacks it. |
+| D24 | Pure services receive "today" as an argument. API tests fake **only** `Date`, using `vi.useFakeTimers({ toFake: ['Date'] })`. All timers are never faked. | Controlled dates without real waiting. Faking every timer would break Mongoose and Supertest, which rely on real timers. |
+| D25 | MongoDB runs in one Docker container with two databases: `releasegate_dev` (development) and `releasegate_test` (automated tests). No Atlas and no `mongodb-memory-server`. Ports (Phase 3): MongoDB on host port 27018 (27017 is used by another MongoDB on the development machine), the server on 4000, and the client dev server on 5180 with `strictPort` (5173 is used by another project). | One local setup that works offline, with tests kept apart from development data. Fixed, strict ports mean a check can never reach the wrong app by accident. |
+| D26 | Status codes beyond 400, 404 and the duplicate-name 409: overriding a finding on an older check, or a problem that already has open debt, returns 409; a request over 1 MB returns 413; the database being unavailable returns 503. All use the standard error format. | These are conflicts with current state, not bad input, and 413 is the standard code for a request that is too large. |
+| D27 | Each stored finding also has `fix` (fixed advice text for its type) and `covered` (open debt matches its fingerprint). A check also stores `blockingReasons`. | The Result screen can show what to do and why it is blocked after a refresh. None of these contain user data. |
+
 ### Data model additions caused by these decisions
 
-- `checks`: add `filesRemoved` (file names only), needed by D4.
-- `debts`: add `closeReason`: `fixed`, `file_removed` (D4) or `setting_removed` (D21).
+- `projects`: add `nameKey` (lowercased, trimmed, spaces collapsed), unique, needed by D13.
+- `checks`: add `filesRemoved` (file names only), needed by D4, and `blockingReasons`, needed by D27.
+- Findings: add `fix` and `covered` (D27).
+- `debts`: add `findingType` and `closeReason`: `fixed`, `file_removed` (D4, D22) or `setting_removed` (D21). Secret debt `location` is `{ files: [{ file, line }] }` (D22). Env debt `location` is `{ targetEnvId, setting }`.
+- `debts`: a unique index on `projectId + fingerprint` for open debts only, so a problem can never have two open debts.
 - Overdue is not stored. It is worked out from `status: open` and `dueDate` (D6), so it can never go stale.
 
 ### Risks
@@ -200,7 +220,7 @@ Added in Phase 1. These settle points the sections above leave open. They do not
 ### Edge cases
 
 - A private key block spanning many lines is reported once, on its `BEGIN` line.
-- The same secret in two files gives two findings with one fingerprint, so one override creates one debt. Its location is the first occurrence.
+- The same secret in two files gives two findings with one fingerprint, so one override creates one debt. Its location lists both files (D22). Fixing one file and submitting only that file keeps the debt open.
 - A secret moved to another file keeps the same fingerprint, so its debt stays open.
 - A check with no files is allowed. Secret debt cannot close by "fixed" in it, because no original file was included, and it cannot use `removedFiles` (D14).
 - A file name that appears in both the submitted files and `removedFiles` is rejected with a 400 error (D14).

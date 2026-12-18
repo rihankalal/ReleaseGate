@@ -1,0 +1,231 @@
+# ReleaseGate: design
+
+Phase 2. Written 18 Dec 2026. Decisions `D1`–`D27` are in `SPEC.md` → "Clarifications, risks and edge cases". Criteria `AC-n` are in `TEST_PLAN.md`.
+
+Status: approved 18 Dec 2026, with the user's changes D22–D27. The explanation gate was dropped at the user's request.
+
+## 1. The big picture
+
+```text
+Browser (React)                 Server (Express)                         MongoDB (Docker)
+───────────────                 ────────────────                         ────────────────
+parseEnv removes values ──┐
+pasted/uploaded code ─────┼──►  route → validate → controller ──►        projects
+                          │                         │                    environments
+show verdict, findings ◄──┘                         ▼                    checks
+                                pure services: secretScan,               debts
+                                envDrift, score, verdict
+                                debt service (uses the database)
+```
+
+There are three layers, and each has one job:
+
+- **Routes and controllers** read the request, call services and send the response. Only this layer knows about HTTP.
+- **Pure services** (`secretScan`, `envDrift`, `score`, `verdict`, due-date check) take plain data and return plain data. They use no database, no Express and no clock: "today" is passed in. That is why they can be unit tested without a database.
+- **The debt service and the Mongoose models** are the only parts that read or write MongoDB.
+
+## 2. Data model
+
+| Collection | Fields | Notes |
+|---|---|---|
+| `projects` | `name`, `nameKey`, `settings [{ name, required }]` | `nameKey` is the name lowercased, trimmed, with spaces collapsed. A unique index on it gives 409 for duplicates (D13). |
+| `environments` | `projectId`, `name`, `keys [{ name, isBlank }]` | Unique on `projectId + name`. A PUT **updates in place**, so the id never changes. Env fingerprints use the id. |
+| `checks` | `projectId`, `sourceEnvId`, `targetEnvId`, `filesChecked [names]`, `filesRemoved [names]`, `findings [...]`, `score`, `verdict`, `blockingReasons [text]`, `createdAt` | Findings are stored inside the check, so each finding has its own `_id` that an override points to. |
+| `debts` | `projectId`, `checkId`, `findingType`, `fingerprint`, `location`, `severity`, `owner`, `reason`, `dueDate`, `status`, `closeReason`, `closedAt` | `status` is `open` or `closed`. `dueDate` is a `"YYYY-MM-DD"` string. A unique index on `projectId + fingerprint`, limited to open debts, enforces "cannot override again" (AC-36). |
+
+**One finding**
+
+- Secret: `{ _id, kind: "secret", type, severity, file, line, masked, fingerprint, fix, covered }`
+- Env: `{ _id, kind: "env", type, severity, setting, fingerprint, fix, covered }`
+
+`fix` is fixed advice text looked up from the type. `covered` means open debt matches this finding's fingerprint. Neither holds user data (D27).
+
+**Debt `location`**
+
+- Secret: `{ files: [{ file, line }] }`, **every file** where the secret was found in the check that was overridden (D22).
+- Env: `{ targetEnvId, setting }`.
+
+**Overdue is never stored.** It is `status = open` and `dueDate < today`. Both are `YYYY-MM-DD` strings, so a plain string comparison is correct.
+
+## 3. Services
+
+### `secretScan(files, fingerprintKey)` returns findings
+
+1. Run each pattern over the **whole file text**. The line number is 1 plus the number of line breaks before the match. A multi-line private key block is matched once and reported on its `BEGIN` line (AC-17).
+2. Patterns live in one table: type, severity, how to recognise it, mask style, fix text.
+   - **Critical:** AWS access key ID (`AKIA` + 16), private key block, GitHub token (`ghp_` and similar), Stripe live key (`sk_live_`), Slack token (`xox…`).
+   - **High:** Google API key (`AIza` + 35). Password: a name such as `password` or `pwd`, then `=` or `:`, then a **quoted literal**, so `process.env.X` is never matched. Empty values and whole-value placeholders, ignoring case, are dropped (D16, D20).
+   - **Medium:** a quoted string of 20 or more characters that looks random, judged by a simple randomness score. The threshold is a named constant.
+3. **One finding per piece of text (D18):** each match knows where it starts and ends. If two matches overlap, keep only the more severe one.
+4. **Fingerprint:** HMAC-SHA256 of `type + ":" + value` with `FINGERPRINT_KEY`. The same secret in two files gives the same fingerprint (AC-19).
+5. **Mask (D17):** known key → first 4 characters + `****`. Password or random string → `****`. The raw value is used for steps 4 and 5, then dropped.
+
+### `envDrift(projectId, settings, sourceEnv, targetEnv)` returns findings (D23)
+
+| Finding | When | Severity |
+|---|---|---|
+| `missing_or_blank` | A setting marked **required in the project** is missing from the target or blank in it, whether or not it is in the source | High |
+| `optional_missing` | A setting in the **source**, marked optional, is missing from the target | Low |
+| `extra_in_target` | A setting in the **target** that is not in the **source** | Low |
+
+Fingerprint: `projectId + targetEnvId + type + settingName`. This is a readable string, because it contains nothing secret.
+
+### `score(findings)`
+
+Adds 40 / 25 / 10 / 3 for each finding, capped at 100. Covered findings still count: the score describes risk, not debt.
+
+### `verdict(findings, openDebts, today)` returns `{ verdict, blockingReasons }`
+
+Checked in order:
+
+1. Any Critical or High finding with `covered = false`, or any open debt with `dueDate < today` → **Blocked**.
+2. Otherwise, any open debt → **Released with debt**.
+3. Otherwise → **Safe**.
+
+`blockingReasons` is a list such as "AWS key in app.js line 4" or "Overdue debt: DB_URL (due 2026-12-19)", so the Result screen can show why without working it out again.
+
+### `isDueDateAllowed(dueDate, today)`
+
+True when `today ≤ dueDate ≤ today + 3 days` (D6).
+
+### `today()`
+
+The only place the server reads the clock. It returns today's date in IST (`Asia/Kolkata`) as `YYYY-MM-DD`. Controllers call it and pass the result to the pure services (D24).
+
+## 4. Data flows
+
+### Flow A: Save an environment
+
+1. The user pastes a `.env`. `parseEnv` runs **in the browser** and returns `{ keys: [{ name, isBlank }], errors: [{ line, message }] }`. Values never leave it (AC-6, AC-7, AC-11).
+2. The browser sends `PUT /api/projects/:id/environments/:name` with the keys only.
+3. The server rejects any key field other than `name` and `isBlank` (AC-9), then saves the environment, updating it in place if it exists.
+4. Any setting name the project has not seen before is added to its settings as **required** (D5).
+
+### Flow B: Run a check
+
+Request: `POST /api/projects/:id/checks` with `{ sourceEnvId, targetEnvId, files: [{ name, content }], removedFiles: [names] }`.
+
+```mermaid
+flowchart TD
+    A["POST /api/projects/:id/checks"] --> B{"1. Validate input"}
+    B -- "fails" --> X["400 / 404 / 413 error<br/>nothing saved, no debt closes"]
+    B -- "ok" --> C["2. Load project, environments, open debts"]
+    C --> D["3a. secretScan(files)<br/>code in memory only"]
+    C --> E["3b. envDrift(settings, source, target)"]
+    D --> F["Findings"]
+    E --> F
+    F --> G["4. Decide which open debts close<br/>(fixed / file_removed / setting_removed)"]
+    G --> H["5. Mark findings covered by debts still open"]
+    H --> I["6. score(findings)<br/>verdict(findings, debts still open, today)"]
+    I --> J[("7a. Save check")]
+    J --> K[("7b. Mark closed debts")]
+    K --> L["8. 201: saved check<br/>no code, no full secrets"]
+```
+
+1. **Validate.**
+   - Both environments exist, belong to this project and are different (D15).
+   - At most 20 files, at most 200 KB each, at most 1 MB for the whole request (D10). File names are not repeated.
+   - `removedFiles` needs at least one submitted file and cannot share a name with a submitted file (D14).
+   - Any failure returns an error, and nothing else happens.
+2. **Load** the project, all its environments and its open debts.
+3. **Scan.** `secretScan` and `envDrift` produce the findings. Code exists only in memory, only during this request.
+4. **Decide which debts close.** This is rule 3, "close fixed debt first". For each open debt:
+
+   | Debt | Closes when | `closeReason` |
+   |---|---|---|
+   | Secret | **Every** file in its location was submitted, and no finding has its fingerprint (D22) | `fixed` |
+   | Secret | **Every** file in its location was submitted **or** listed in `removedFiles`, at least one was in `removedFiles`, and no finding has its fingerprint (D4, D22) | `file_removed` |
+   | Env | Same target environment, and the setting is present and not blank in it (D1) | `fixed` |
+   | Env | Same target environment, the setting is optional, and it is in **no** environment, not even blank (D21) | `setting_removed` |
+
+   Otherwise the debt stays open. A file left out of the check keeps its debt open (AC-40, AC-68).
+5. **Cover.** Each finding whose fingerprint matches a debt that is **still open** gets `covered = true`.
+6. **Score and verdict**, from the findings and the debts still open. Overdue debt closed in step 4 no longer blocks (AC-44).
+7. **Write.** Save the check first, then mark the closed debts with `closedAt` and `closeReason`.
+8. **Respond** 201 with the saved check.
+
+Steps 2–6 work everything out in memory. Only step 7 writes. See "Known limitation: write order" below.
+
+### Flow C: Override a finding
+
+Request: `POST /api/checks/:id/overrides` with `{ findingId, owner, reason, dueDate }`.
+
+1. **Validate, in this order:**
+   - The check exists (404), and it is the project's latest check (409, D11).
+   - The finding exists on it (404).
+   - Critical is refused with its own message (400, AC-31). Medium and Low are refused (400, AC-32).
+   - No open debt already has this fingerprint (409, AC-36).
+   - `owner`, `reason` and `dueDate` are present (400, AC-33).
+   - `isDueDateAllowed(dueDate, today())` (400, AC-34).
+2. **Create the debt.** Copy the finding's type, fingerprint and severity. For a secret, the location lists every finding on this check with the same fingerprint (D22). For an env problem, it is the target and setting.
+3. **Work out this check's verdict again.** Mark the matching findings covered, reload the open debts and call `verdict()`. Save and return 201 with the updated check and the new debt (D2, AC-37).
+
+### Flow D: Read
+
+- `GET /api/projects` and `GET /api/projects/:id` (with environments: names and `isBlank` only, D9).
+- `GET /api/projects/:id/checks`: history, newest first.
+- `GET /api/checks/:id`: one check, so the Result screen survives a refresh.
+- `GET /api/projects/:id/debts`: all debts, with `isOverdue` added when read.
+
+## 5. Errors, limits and privacy
+
+One error class carries `status`, `message` and `field`. One error middleware turns it into `{ "error": { "message": "...", "field": "..." } }` (D26).
+
+| Case | Status |
+|---|---|
+| Bad input, invalid id, rule refusals | 400 |
+| Unknown id, unknown route | 404 |
+| Duplicate project name; override on an old check; problem already has open debt | 409 |
+| Request over 1 MB | 413 |
+| Database unavailable | 503 |
+| Anything unexpected | 500, "Something went wrong", no stack trace |
+
+- **Ids:** every `:id` is checked for a valid format before any query (400). A valid id that does not exist gives 404 (AC-49).
+- **Database down (AC-52):** a middleware checks the Mongoose connection before every `/api` request and returns 503 if it is down. Mongoose command buffering is off, so queries fail at once instead of hanging.
+- **Logging (AC-30):** method, path, status and time only. Request bodies are never logged.
+- **Validation:** small hand-written functions per route in `middleware/`. No extra library.
+
+## 6. Screens
+
+| Route | Screen | Main job |
+|---|---|---|
+| `/` | Projects | List and create projects |
+| `/projects/:id` | Project | Paste or upload a `.env` per environment; mark settings required or optional; run a check (source, target, files, removed files) |
+| `/checks/:id` | Result | Verdict, reasons, score, findings with masked previews, override form on uncovered High findings |
+| `/projects/:id/debts` | Debt and history | Open, overdue and closed debt; check history |
+
+- `client/src/api/` has one fetch helper that understands the error format, so every screen shows errors the same way.
+- Every screen has loading, empty and error states (AC-54).
+- Uploaded files are read in the browser and sent as text (AC-56).
+
+## 7. Database and tests
+
+- **MongoDB runs in Docker (D25):** one container, two databases.
+  - `releasegate_dev`, used by `npm run dev` through `MONGODB_URI`.
+  - `releasegate_test`, used by the tests through `MONGODB_URI_TEST`.
+- There is no Atlas and no `mongodb-memory-server`.
+- **Ports** (set in Phase 3):
+  - MongoDB is on host port **27018**, mapped to 27017 inside the container and bound to `127.0.0.1`, because 27017 is used by another MongoDB on the development machine.
+  - The server is on **4000**.
+  - The client dev server is on **5180** with `strictPort`. 5173 is used by another project, and without `strictPort` Vite quietly moves to another port.
+- `app.js` builds the Express app. `server.js` connects and listens. Supertest uses `app.js` directly.
+- The API tests clear `releasegate_test` before each test (AC-57).
+- **Controlled date (D24):**
+  - Pure services get `today` as an argument.
+  - API tests fake **only** `Date`: `vi.useFakeTimers({ toFake: ['Date'] })`.
+  - All timers are never faked, because Mongoose and Supertest rely on real timers.
+- Fake secrets are built by joining strings inside the tests.
+- `npm test` runs every automated test with one command (AC-58).
+- **Seed script:** it finds or creates "Demo project", then deletes and recreates that project's environments, checks and debts, including one debt due two days ago. Running it twice gives the same result (AC-47).
+
+## 8. Known limitation: write order
+
+A check is saved (step 7a) **before** its closed debts are marked (step 7b). There are no transactions: a single MongoDB container is not a replica set, and transactions need one.
+
+If the server or database fails between the two writes:
+
+- The saved check shows a verdict that assumed those debts were closed, but they are still open in the database.
+- The debt list shows them as open. They can still become overdue and block later checks.
+- The next check that covers the same files or the same target environment closes them again. Nothing is lost or wrongly closed. The record is only behind.
+
+An override has the same shape: the debt is created first, then the check's verdict is updated. If it fails between them, the debt exists, the check shows its old verdict, and the next check gives the correct verdict.

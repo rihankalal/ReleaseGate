@@ -15,7 +15,7 @@ ReleaseGate checks a release before it goes live. It scans pasted or uploaded co
 - **Auto (unit):** an automated test of a pure function, with no database.
 - **Auto (API):** an automated test through HTTP with Supertest, against a separate test database.
 - **Manual:** a person follows the steps and records what they see.
-- `D1`–`D21` refer to decisions in `SPEC.md` → "Clarifications, risks and edge cases".
+- `D1`–`D27` refer to decisions in `SPEC.md` → "Clarifications, risks and edge cases". The design is in `DESIGN.md`.
 - IDs never change once written. Criteria added later get the next free number and sit in their topic's table, so numbers are not always in order.
 - Status starts empty. In Phase 5 each criterion gets **Pass** or **Fail** and a pointer to its evidence.
 
@@ -61,8 +61,9 @@ ReleaseGate checks a release before it goes live. It scans pasted or uploaded co
 
 | ID | Criterion | How checked | Status |
 |---|---|---|---|
-| AC-20 | A required setting missing from the target, or blank in it, gives one High finding of type `missing_or_blank` (D1). | Auto (unit) | |
-| AC-21 | An optional setting missing from the target, and a setting present only in the target, each give a Low finding. | Auto (unit) | |
+| AC-20 | A setting marked required in the project that is missing from the target, or blank in it, gives one High finding of type `missing_or_blank` (D1, D23). | Auto (unit) | |
+| AC-69 | A setting marked required in the project that is in neither the source nor the target still gives a High `missing_or_blank` finding (D23). | Auto (unit) | |
+| AC-21 | An optional setting in the source that is missing from the target gives a Low `optional_missing` finding. A setting in the target that is not in the source gives a Low `extra_in_target` finding (D23). | Auto (unit) | |
 | AC-22 | The env fingerprint is the same for the same project, target environment, type and setting name, and different if any of these changes. | Auto (unit) | |
 
 ### Check, score and verdict
@@ -89,13 +90,14 @@ All date tests use a controlled "today", never real waiting.
 | AC-32 | Overriding a Medium or Low finding is refused (D11). | Auto (API) | |
 | AC-33 | An override needs an owner, a reason and a due date. Each missing field returns 400 with that field named. | Auto (API) | |
 | AC-34 | A due date before today, or more than 3 days after today (IST), is rejected. Today and today + 3 are accepted (D6). | Auto (unit + API) | |
-| AC-35 | Only a finding on the project's latest check can be overridden (D11). | Auto (API) | |
-| AC-36 | A problem with open debt cannot be overridden again. | Auto (API) | |
+| AC-35 | Only a finding on the project's latest check can be overridden. A finding on an older check returns 409 (D11, D26). | Auto (API) | |
+| AC-36 | A problem with open debt cannot be overridden again. It returns 409 (D26). | Auto (API) | |
 | AC-37 | A valid override creates debt, works out the same check's verdict again and returns it (D2). | Auto (API) | |
 | AC-38 | In a later check, open debt with a matching fingerprint covers the finding, so it does not block (D2). | Auto (API) | |
-| AC-39 | Secret debt closes (`fixed`) when its original file is in the new check and the secret is not found in any submitted file. | Auto (API) | |
+| AC-39 | Secret debt closes (`fixed`) when every file where the secret was found is in the new check and the secret is not found in any submitted file (D22). | Auto (API) | |
 | AC-40 | Secret debt does **not** close when its original file was left out of the check. | Auto (API) | |
-| AC-41 | Secret debt closes (`file_removed`) when its file is in `removedFiles`, at least one file is submitted, and the secret is not found in any submitted file (D4). | Auto (API) | |
+| AC-68 | A secret found in two files gets one debt listing both files. In a later check where only one file is fixed and only that file is submitted, the debt stays open (D22). | Auto (API) | |
+| AC-41 | Secret debt closes (`file_removed`) when each of its files is either submitted or in `removedFiles`, at least one is in `removedFiles`, at least one file is submitted, and the secret is not found in any submitted file (D4, D22). | Auto (API) | |
 | AC-61 | A check with `removedFiles` but no submitted files returns 400, and no debt closes (D14). | Auto (API) | |
 | AC-62 | A check where a file name is in both the submitted files and `removedFiles` returns 400, and no debt closes (D14). | Auto (API) | |
 | AC-42 | Env debt closes when the same target environment is compared and the setting is present and filled. It stays open for a different target environment, or if the setting is still blank (D1). | Auto (API) | |
@@ -114,7 +116,7 @@ All date tests use a controlled "today", never real waiting.
 |---|---|---|---|
 | AC-48 | Every error uses `{ "error": { "message": "...", "field": "..." } }`. | Auto (API) | |
 | AC-49 | An invalid id returns 400. A valid but unknown id returns 404. | Auto (API) | |
-| AC-50 | More than 20 files, a file over 200 KB, or a request over 1 MB is rejected in the standard error format (D10). | Auto (API) | |
+| AC-50 | More than 20 files or a file over 200 KB returns 400. A request over 1 MB returns 413. Both use the standard error format (D10, D26). | Auto (API) | |
 | AC-51 | An unknown route returns 404 in the standard format. | Auto (API) | |
 | AC-52 | With the database stopped, the API returns a clear error (no stack trace) and the server keeps running. | Manual | |
 
@@ -131,7 +133,7 @@ All date tests use a controlled "today", never real waiting.
 
 | ID | Criterion | How checked | Status |
 |---|---|---|---|
-| AC-57 | Automated tests use a separate database from development, and a controlled date. | Review of test setup | |
+| AC-57 | Automated tests use the `releasegate_test` database, separate from `releasegate_dev`, in the Docker MongoDB container (D25). Dates are controlled by passing "today" in or by faking only `Date` with `vi.useFakeTimers({ toFake: ['Date'] })`. All timers are never faked (D24). | Review of test setup | |
 | AC-58 | All automated tests pass with one command. | Run test command | |
 | AC-59 | No real secret is in the files or Git history. | Manual (search before submitting) | |
 

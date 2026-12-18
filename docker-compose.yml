@@ -1,0 +1,16 @@
+# MongoDB for ReleaseGate (D25).
+# One container holds both databases: releasegate_dev and releasegate_test.
+# MongoDB creates each database on its first write, so no init script is needed.
+services:
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    ports:
+      # Bound to this computer only, so the database cannot be reached from the network.
+      # Host port 27018, because 27017 is already used by another MongoDB on this machine.
+      - "127.0.0.1:27018:27017"
+    volumes:
+      - releasegate-mongo-data:/data/db
+
+volumes:
+  releasegate-mongo-data:

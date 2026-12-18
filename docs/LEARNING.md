@@ -1,0 +1,74 @@
+# ReleaseGate: learning notes
+
+One short note per part, written straight after it. Each note has: what the part does, how it works in simple words, and two interview questions with answers. Study after the build.
+
+## Phase 1: Requirements
+
+**What it does:** decides exactly what ReleaseGate must do before any code exists. The result is `SPEC.md` (rules and decisions D1–D21) and `TEST_PLAN.md` (acceptance criteria).
+
+**How it works, simply:** the app checks a release for two problems: secrets in the code and settings missing from the target environment. It gives one of three verdicts:
+- **Blocked**
+- **Released with debt**
+- **Safe**
+
+When a team ships with a known High problem, the app records it as debt with an owner, a reason and a due date. It follows three rules:
+1. Critical problems can never be overridden.
+2. A High problem may be put off for 3 days at most.
+3. Overdue debt blocks every new release.
+
+**Interview questions**
+
+1. *Why can't a Critical finding be overridden?*
+   A leaked live key or private key can be used by anyone the moment it is public. Writing down a reason doesn't make it safe. The only fix is to remove the key and replace it with a new one.
+2. *Why does overdue debt block every release, even a clean one?*
+   If a missed due date has no consequence, teams ignore due dates and debt is never paid. Blocking makes the date matter. Each check closes fixed debt first, so fixing the problem in the same check clears the block.
+
+## Phase 2: Design
+
+**What it does:** decides how the app is built: layers, data, services and the order of steps in each request. The result is `DESIGN.md` and decisions D22–D27.
+
+**How it works, simply:**
+- **Three layers:** routes read requests, pure services do the logic, and models talk to MongoDB.
+- **Running a check:**
+  1. Validate the input.
+  2. Scan the code in memory.
+  3. Compare the environments.
+  4. Close any debt that is now fixed.
+  5. Mark findings that open debt already covers.
+  6. Work out the score and verdict.
+  7. Save the check.
+  8. Mark the closed debts.
+  9. Return the result without code or full secrets.
+- **Fingerprints:** a secret's fingerprint is a keyed hash (HMAC), so the same secret can be recognised later without ever storing it.
+
+**Interview questions**
+
+1. *Why are `secretScan`, `envDrift` and `verdict` pure functions?*
+   They take plain data and return plain data, with no database, Express or clock. That makes them fast and easy to test: give an input, check the output. "Today" is passed in, so date rules can be tested without waiting.
+2. *How does ReleaseGate recognise the same secret again without storing it?*
+   It stores an HMAC-SHA256 of the secret's type and value, made with a server-only key (`FINGERPRINT_KEY`). The same secret always gives the same fingerprint, but the fingerprint can't be turned back into the secret. Without the key, nobody can test guesses against it.
+
+## Phase 3: Setup
+
+**What it does:** builds the empty frame every later part plugs into. It has three pieces:
+- a database in Docker
+- a server that answers "am I healthy?"
+- a web page that asks the server that question
+
+**How it works, simply:**
+- **MongoDB:** runs in a Docker container. The container's port 27017 is mapped to port 27018 on this computer, because another MongoDB already uses 27017. The mapping is bound to `127.0.0.1`, so only this computer can reach it.
+- **Server (Express):**
+  - It reads its settings from `server/.env`. If a setting is missing, it stops at startup with a clear message.
+  - It connects to MongoDB, then listens on port 4000.
+  - `GET /api/health` says whether the database is connected: 200 if yes, 503 if no.
+- **Web page (Vite and React):** runs on port 5180. Vite's dev server forwards any `/api` request to port 4000, so the browser only ever talks to one address and no CORS setup is needed. `strictPort` makes Vite stop with an error if 5180 is taken, instead of quietly picking another port.
+- **Tests:**
+  - They use a separate database, `releasegate_test`, and refuse to run against any database whose name doesn't end in `_test`.
+  - `app.js` builds the app without starting it, so Supertest can send requests to it directly.
+
+**Interview questions**
+
+1. *Why does `app.js` build the Express app but not call `listen()`?*
+   It separates building the app from running it. `server.js` connects to the real database and listens on a port. The tests import the app and hand it to Supertest, which sends requests in memory without opening a port. That makes tests faster, and two test runs can never fight over a port.
+2. *How do you stop tests from wiping your development data?*
+   The tests use their own database (`releasegate_test`), and the test setup checks the name before connecting: if it doesn't end in `_test`, it throws an error and nothing runs. A wrong setting in `.env` therefore fails loudly instead of clearing real data.

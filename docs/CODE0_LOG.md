@@ -4,33 +4,62 @@ Fill in one entry straight after each task. Choose the best 3-5 for the README. 
 
 ## Setup
 
-- Code0 version:
-- Agent used inside Code0:
-- Other AI tools used, and for what:
+- Code0 version: (check in VS Code: Extensions, then CodeZero AI IDE)
+- Agent used inside Code0: Claude Code, with Claude as the AI provider
+- Other AI tools used, and for what: Claude chat, to choose the project idea,
+  write the first spec and build brief, and review Code0's plans before I
+  approved them. All code is written through Code0.
 
 ## Entry 1
 
-- **Date and time:**
-- **Task:**
-- **Type:** understanding / component / API / database / debugging / refactoring / testing
-- **What I asked Code0:**
-- **What it planned or produced:**
+- **Date and time:** 18 Dec 2026, around 12:40 AM
+- **Task:** Review the project spec and find gaps before building
+- **Type:** understanding
+- **What I asked Code0:** Read the build brief and SPEC.md, summarise the
+  project in five sentences, list gaps and questions, and plan Phase 1 with no code.
+- **What it planned or produced:** 12 gaps (G1-G12) with recommended answers,
+  then SPEC decisions, a test plan with acceptance criteria, and PROGRESS.md.
 - **What I changed or rejected, and why:**
-- **How I checked it myself:**
-- **Final outcome:**
-- **Commit:**
+  1. G5: it suggested leaving debt for deleted files as a known limitation.
+     I rejected this, because the debt could never close and, once overdue,
+     would block the project forever. I added removedFiles instead.
+  2. G8: it made a Google API key Critical. I changed it to High, because some
+     Google keys are meant to be public in browser code, and Critical can't be
+     overridden.
+  3. Code0 later showed that my "optional doesn't close debt" rule (D19) could
+     also block a project forever. I added the setting_removed rule (D21).
+- **How I checked it myself:** I reviewed its answers with Claude chat before
+  deciding, and checked that SPEC.md and TEST_PLAN.md contained each decision.
+- **Final outcome:** Phase 1 approved with decisions D1-D21 and 67 acceptance
+  criteria. No code written.
+- **Commit:** (add later)
 
 ## Entry 2
 
-- **Date and time:**
-- **Task:**
-- **Type:**
-- **What I asked Code0:**
-- **What it planned or produced:**
+- **Date and time:** 18 Dec 2026, 11:15 AM
+- **Task:** Design the data flow and database for ReleaseGate
+- **Type:** understanding / database
+- **What I asked Code0:** Read the spec, test plan and progress file, then plan
+  Phase 2 only, with no code.
+- **What it planned or produced:** A full design: four collections, four services,
+  the check flow (Flow B), error codes, screens and test setup.
 - **What I changed or rejected, and why:**
-- **How I checked it myself:**
-- **Final outcome:**
-- **Commit:**
+  1. Secret debt stored only the first file where a secret was found. If the same
+     key was in a.js and b.js, fixing only a.js would close the debt while b.js
+     still had the key. I asked it to store every file, and close the debt only
+     when all of them are checked or removed.
+  2. Env drift only checked settings in the source environment, so a required
+     setting missing from both environments would be missed. I asked it to check
+     every required setting.
+  3. Fake only the date in tests, not all timers.
+  4. Use MongoDB in Docker for the dev and test databases.
+- **How I checked it myself:** I reviewed the design with Claude chat, which
+  pointed out the two-file case. I asked Code0 to add an acceptance criterion
+  for it.
+- **Final outcome:** DESIGN.md written with decisions D22-D27. Two new acceptance
+  criteria: AC-68 (secret in two files) and AC-69 (required setting in neither
+  environment).
+- **Commit:** (add later)
 
 ## Entry 3
 
@@ -43,3 +72,11 @@ Fill in one entry straight after each task. Choose the best 3-5 for the README. 
 - **How I checked it myself:**
 - **Final outcome:**
 - **Commit:**
+
+## Short facts (added by Code0 after each part)
+
+- 18 Dec 2026, Phase 2: working style changed to save time. Explanation gates dropped, including Flow B. Phase 2 marked done.
+  Code0 now writes a `LEARNING.md` note and 2–3 lines here after each part.
+- 18 Dec 2026, Phase 3: two port clashes, each needing a plan revision. MongoDB moved to 27018 (27017 taken). The client moved to 5180 with `strictPort`, because Vite quietly switched to 5174 when 5173 was taken, and the check on 5173 reached another project's page.
+  Plan checks that ran `npm run dev` timed out, because a dev server never exits. Code0 also listed dev servers as checks, which was wrong. Fix: plan checks now list only commands that finish, and the user checks dev servers by hand.
+  Result: `npm test` 1 of 1 server test passed, the client build passed, and `/api/health` on 4000 returned connected.

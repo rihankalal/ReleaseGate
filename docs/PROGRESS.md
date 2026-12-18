@@ -4,19 +4,30 @@ Read this at the start of every session. Update it at the end of every phase.
 
 Deadline: Sunday 20 December 2026, 2:40 PM IST (own target 12:00 PM).
 
+## Working style (from 18 Dec 2026)
+
+The user is short on time.
+
+- **No explanation gates.** Skip the "explain it back" questions and gates.
+- **Kept gates:** show the plan, wait for "approved", test, fix and retest.
+- **After each part:**
+  - Add a short note to `docs/LEARNING.md`: what the part does, how it works in simple words, and two interview questions with answers. The user studies these after the build.
+  - Add 2–3 lines of facts to the end of `docs/CODE0_LOG.md`. The user writes the full entries; never overwrite them.
+- **Plan checks list only commands that finish** (tests, builds, `curl`, `git status`). Never list dev servers (`npm run dev`): they never exit, so the check times out. The user starts and checks dev servers by hand.
+
 ## Phase status
 
 | Phase | Status | Gate |
 |---|---|---|
 | 1. Requirements | **Done** (approved 18 Dec 2026) | Explain the three rules; approve the acceptance criteria |
-| 2. Design | Not started | Explain the data flow |
-| 3. Setup | Not started | Both apps start, health route works, one sample test passes |
-| 4. Implementation | Not started | Per item: tests pass, tried by hand, two questions answered |
+| 2. Design | **Done** (approved 18 Dec 2026) | Design approved (explanation gate dropped) |
+| 3. Setup | **Done** (18 Dec 2026). Automated checks pass; the user checks the client on 5180 by hand | Both apps start, health route works, one sample test passes |
+| 4. Implementation | Not started | Per item: plan approved, tests pass, tried by hand, LEARNING and Code0 log notes written |
 | 5. System testing | Not started | Every criterion marked pass or fail with evidence |
 | 6. Fix and retest | Not started | No Critical or High bugs remain |
 | 7. Review | Not started | Agreed fixes done, all tests pass |
 | 8. Documentation | Not started | README works in a fresh folder |
-| 9. Final acceptance | Not started | Tests, workflow, secrets, public repo, interview questions |
+| 9. Final acceptance | Not started | Tests, workflow, secrets, public repo, `LEARNING.md` complete |
 
 ## Done
 
@@ -32,9 +43,41 @@ Deadline: Sunday 20 December 2026, 2:40 PM IST (own target 12:00 PM).
 - Wrote `docs/TEST_PLAN.md`: 67 acceptance criteria (AC-1 to AC-67), 6 main workflow steps, bad-input list, empty bug log. Approved.
 - Gate: user explained the three rules. Corrections given: a hardcoded password is High, not Critical; an AWS access key ID alone is not usable without its secret key; each rule's actual consequence.
 
+### Phase 2: Design (18 Dec 2026, approved)
+
+- Proposed the design. The user approved it with four changes, recorded as decisions in `SPEC.md`:
+  - D22: secret debt lists every file where the secret was found, and closes only when all of them are covered.
+  - D23: env drift checks every required setting in the project, not only those in the source.
+  - D24: tests fake only `Date`, or "today" is passed in.
+  - D25: MongoDB in Docker, with `releasegate_dev` and `releasegate_test`.
+- The user accepted the other choices, recorded as D26 (status codes 409, 413, 503) and D27 (findings store `fix` and `covered`).
+- Write order (check saved before debts are closed, no transaction) recorded as a known limitation in `SPEC.md` and `DESIGN.md` section 8.
+- Wrote `docs/DESIGN.md`: layers, data model, services, flows A–D with a Mermaid diagram of Flow B, errors, screens, database and tests.
+- `TEST_PLAN.md`: added AC-68 (secret in two files, one fixed and submitted, debt stays open), AC-69 (required setting in neither environment is High). Updated AC-20, AC-21, AC-35, AC-36, AC-39, AC-41, AC-50 and AC-57. Now 69 criteria (AC-1 to AC-69).
+- The Flow B explanation gate was dropped at the user's request. Phase 2 marked done.
+- Started `docs/LEARNING.md` with notes for Phases 1 and 2.
+
+### Phase 3: Setup (18 Dec 2026)
+
+- **Ports:**
+  - MongoDB `mongo:8` runs in Docker on host port **27018**, because 27017 is taken by another MongoDB on this machine. Both `releasegate_dev` and `releasegate_test` are in this one container.
+  - The server is on **4000**.
+  - The client is on **5180** with `strictPort`, because 5173 is taken by another project. Vite had quietly moved to 5174, and the check on 5173 reached the wrong app.
+- **Server skeleton:** Express 5.3, Mongoose 9.13, settings read from `server/.env`, and `GET /api/health`. `tests/setup.js` refuses any database whose name doesn't end in `_test`.
+- **Client skeleton:** React 19 and Vite 8, with `/api` forwarded to the server. The page shows the health status.
+- **Evidence:**
+  - `docker compose ps`: the mongo container was up on `127.0.0.1:27018->27017/tcp`.
+  - `npm test`: 1 of 1 server test passed. The client has no tests yet, which passes.
+  - `npm run build --prefix client`: built in 266 ms.
+  - `curl.exe -s http://localhost:4000/api/health`: `{"status":"ok","database":"connected"}` (server started earlier in this phase).
+  - `git status`: no `.env` and no `node_modules` listed.
+- **Not checked by Code0:** the client dev server on 5180 and the health route through its proxy. At the user's request, the user checks these by hand.
+- **Plan checks timed out**, because `npm run dev` never exits. From now on, plan checks list only commands that finish.
+- Plan revised twice, for the two port clashes. Each revision was approved by the user.
+
 ## Open questions
 
-None. Design details already decided for Phase 2: D15 (source environment), D16 and D20 (placeholders), D17 (masking), D18 (one finding per text).
+None.
 
 ## Open bugs
 
@@ -42,4 +85,8 @@ None yet.
 
 ## Next step
 
-Phase 2: Design. Wait for the user before starting the plan.
+**User checks by hand:**
+1. Run `npm run dev --prefix server` and `npm run dev --prefix client`.
+2. Open `http://localhost:5180`. It should say "Server: ok, database: connected".
+
+Then Phase 4, item 1: server setup, database connection, project routes and error handling. Show the plan and wait for "approved".
