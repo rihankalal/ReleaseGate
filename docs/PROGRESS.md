@@ -22,7 +22,7 @@ The user is short on time.
 | 1. Requirements | **Done** (approved 18 Dec 2026) | Explain the three rules; approve the acceptance criteria |
 | 2. Design | **Done** (approved 18 Dec 2026) | Design approved (explanation gate dropped) |
 | 3. Setup | **Done** (18 Dec 2026). Automated checks pass; the user checks the client on 5180 by hand | Both apps start, health route works, one sample test passes |
-| 4. Implementation | **In progress**: items 1–3 done | Per item: plan approved, tests pass, tried by hand, LEARNING and Code0 log notes written |
+| 4. Implementation | **In progress**: items 1–4 done | Per item: plan approved, tests pass, tried by hand, LEARNING and Code0 log notes written |
 | 5. System testing | Not started | Every criterion marked pass or fail with evidence |
 | 6. Fix and retest | Not started | No Critical or High bugs remain |
 | 7. Review | Not started | Agreed fixes done, all tests pass |
@@ -123,6 +123,25 @@ The user is short on time.
   - This covers AC-6–10, AC-20–22, AC-69, and the no-values proof (refused, not echoed, and absent from a raw database read).
 - **Not checked by Code0:** AC-11 (browser network tab) needs the React page (item 6).
 
+### Phase 4, item 4: check route, verdict and history (18 Dec 2026)
+
+- **Plan approved after the user's changes:**
+  - Critical is never covered by debt.
+  - The limits are worded "20 files, 200 KB each, 1 MB total per check", with a 413 test for several large files.
+  - `Debt.location` is a strict sub-schema.
+  - Other choices accepted: debt is read-only until item 5; ids are sent for source and target; file names are 1–200 characters and case-sensitive; history has no paging; verdicts are `blocked` / `released_with_debt` / `safe`.
+- **Built:**
+  - `services/clock.js` (`todayIST`)
+  - `services/verdict.js` (`score`, `isOverdue`, `markCovered`, `verdict` with `blockingReasons`)
+  - `Check` and `Debt` models
+  - `createApp({ fingerprintKey })`, which refuses a missing or blank key
+  - `validateRunCheck`
+  - `POST /api/projects/:id/checks`, `GET /api/projects/:id/checks` and `GET /api/checks/:id`
+- **Problem found:** the first history run had 9 of 224 failures, because another run was using the shared `releasegate_test` at the same time. At the user's request, **D31** now gives every test run its own `releasegate_<id>_test`, dropped at the end, with the `_test` guard kept (separate approved plan). No retries or longer timeouts.
+- **Docs:** `SPEC.md` D10 wording and D31; `DESIGN.md` §2, §3, Flow B, §5 and §7; `TEST_PLAN.md` AC-38, AC-50, AC-57 and AC-63.
+- **Evidence:** `npm test --prefix server`: 11 files, 225 of 225 passed. This covers AC-25, AC-27, AC-28, AC-29, AC-38 (API, with Critical never covered), AC-43, AC-61, AC-62, AC-49 on the check routes, AC-50, AC-63 and the API half of AC-18 (raw database read).
+- **Not checked by Code0:** trying the check routes by hand against the dev server (user).
+
 ## Open questions
 
 None.
@@ -135,6 +154,6 @@ None yet.
 
 **User checks by hand (item 1):** run `npm run dev --prefix server`, then try `POST /api/projects` with a new name and again with the same name in different case (expect 201, then 409).
 
-**Before running tests:** make sure no leftover dev servers or watch-mode test runs are open. They share MongoDB and caused random test failures in item 3.
+**Before running tests:** each test run now has its own database (D31), so other runs can't change its data. Still close leftover dev servers: they slowed MongoDB in item 3. A run killed hard can leave an empty `releasegate_<id>_test`, which is safe to drop by hand.
 
-Then Phase 4, item 4: check route, verdict and history. Show the plan and wait for "approved".
+Then Phase 4, item 5: closing debt (Flow B step 4: `fixed`, `file_removed`, `setting_removed`), overrides (`POST /api/checks/:id/overrides`, `isDueDateAllowed`) and `GET /api/projects/:id/debts`. Show the plan and wait for "approved".

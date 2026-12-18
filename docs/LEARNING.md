@@ -151,3 +151,28 @@ When a team ships with a known High problem, the app records it as debt with an 
    If the server strips them, the values have already crossed the network and passed through server memory, logs and error handlers, where one bug could leak or store them. Doing it in the browser means the server never has them at all. The server still rejects any value field, in case a different client sends one, and the model refuses to store one: defence in depth.
 2. *Your tests failed at random, then passed with no code change. What was it, and how did you find it?*
    Ten leftover dev-server processes were using the same MongoDB and slowing it down. The tests clear the test database before every test, so outside activity made data vanish mid-test and made queries time out. Clues: the failures were data disappearing or timeouts, never wrong answers; a failing test passed on the next run; and runs took 60–130 seconds instead of 7. I confirmed that the test runner itself runs files one at a time, which pointed outside the test run. Stopping the stray processes made three runs in a row pass.
+
+## Phase 4, item 4: running a check, the verdict and check history
+
+**What it does:** `POST /api/projects/:id/checks` takes code files and two environments, finds secrets and missing settings, scores the risk and decides Blocked, Released with debt or Safe. `GET /api/projects/:id/checks` lists past checks, newest first, and `GET /api/checks/:id` reopens one.
+
+**How it works, simply:**
+- **Validate first:** source and target are required and different, even in different letter case. The limits are 20 files, 200 KB each and 1 MB total per check. Errors never repeat what was sent.
+- **Scan in memory:** `secretScan` gets the files and the `FINGERPRINT_KEY`, which `createApp` requires at start-up. `envDrift` compares the two environments. Only masked previews and fingerprints come out.
+- **Cover:** a finding is covered when open debt has the same fingerprint, except Critical, which is never covered.
+- **Verdict:**
+  - Blocked: any uncovered Critical or High finding, or any overdue debt.
+  - Released with debt: no Blocked reason, but some debt is open.
+  - Safe: neither.
+  - The reasons are saved with the check.
+- **Score:** 40 / 25 / 10 / 3 per finding, capped at 100. It is information only and never decides the verdict.
+- **Today** comes from `todayIST()` in one place. The pure services take it as an argument.
+- **Two locks again:** findings and debt locations use `strict: 'throw'` sub-schemas, and a test reads the raw database to prove no full secret and no code got in.
+- **Test isolation (D31):** each test run makes its own `releasegate_<id>_test` database and drops it at the end.
+
+**Interview questions**
+
+1. *Why is the score not used to decide the verdict?*
+   A score mixes things together: five Low findings score 15, one High scores 25, but the High one is the real risk. The verdict uses clear rules ("any uncovered High blocks"), so a team can't hide a serious problem by having few others, and the reason can be named exactly. The score is just a quick way to compare checks.
+2. *Two test runs shared one database and failed at random. Why give each run its own database instead of adding retries?*
+   Retries hide the cause: a test could still pass on wrong data, and a real bug would look like "just flaky". With its own database, nothing outside the run can touch its data, so a failure means something real. The `_test` name guard is still checked before connecting and before dropping, so a bad setting can never wipe real data.
