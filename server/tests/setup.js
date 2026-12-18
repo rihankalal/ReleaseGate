@@ -15,9 +15,8 @@ if (!dbName.endsWith('_test')) {
 process.env.FINGERPRINT_KEY = 'test-only-fingerprint-key-0123456789abcdef';
 
 beforeAll(async () => {
+  // Also builds the indexes of the models the test file imported.
   await connectDb(TEST_URI);
-  // Build unique indexes (such as project nameKey) before any test relies on them.
-  await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
 });
 
 // Every test starts from an empty database (AC-57). deleteMany, not drop, so indexes stay.
