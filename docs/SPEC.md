@@ -68,7 +68,7 @@ Without this rule, leaving a file out of a check would wrongly close its debt.
 | Collection | Main fields |
 |---|---|
 | `projects` | name, settings `[{ name, required }]` |
-| `environments` | projectId, name, keys `[{ name, isBlank }]`; unique on projectId + name |
+| `environments` | projectId, name, nameKey, keys `[{ name, isBlank }]`; unique on projectId + nameKey, so names are case-insensitive (D30) |
 | `checks` | projectId, sourceEnvId, targetEnvId, filesChecked, findings, score, verdict, createdAt |
 | `debts` | projectId, checkId, fingerprint, location, severity, owner, reason, dueDate, status, closedAt |
 
@@ -211,6 +211,7 @@ Details are in `docs/DESIGN.md`.
 ### Data model additions caused by these decisions
 
 - `projects`: add `nameKey` (lowercased, trimmed, spaces collapsed), unique, needed by D13.
+- `environments`: add `nameKey` (same rule), unique together with `projectId`, needed by D30.
 - `checks`: add `filesRemoved` (file names only), needed by D4, and `blockingReasons`, needed by D27.
 - Findings: add `fix` and `covered` (D27).
 - `debts`: add `findingType` and `closeReason`: `fixed`, `file_removed` (D4, D22) or `setting_removed` (D21). Secret debt `location` is `{ files: [{ file, line }] }` (D22). Env debt `location` is `{ targetEnvId, setting }`.

@@ -124,3 +124,30 @@ When a team ships with a known High problem, the app records it as debt with an 
    Some patterns, such as `[a-z]*password[a-z]*`, backtrack: on a very long word with no match, the engine tries a huge number of ways to split it before giving up. That is called ReDoS. The patterns here have no nested or adjacent repeats that compete for the same text. The password rule matches any `name = "value"` and checks the name in plain code. A test scans 200 KB worst-case inputs and must finish in under 2 seconds.
 2. *What is Shannon entropy, and why use it to find secrets?*
    It measures how unpredictable each character is, in bits. Normal words repeat letters, so they score low. Random keys use many different characters evenly, so they score high. It is a guess, which is why these findings are only Medium and never block a release.
+
+## Phase 4, item 3: `parseEnv`, environments and `envDrift`
+
+**What it does:** lets a team save each environment's setting names, never the values, and compares two environments to find settings missing from the one being released to.
+
+**How it works, simply:**
+- **`parseEnv` (in the browser)** reads a pasted `.env` line by line:
+  - It skips comments and blank lines and splits at the first `=`.
+  - It reads the value only to decide "is it blank?", then throws it away.
+  - Bad lines go into `errors`. A repeated name uses its last line and adds a warning.
+  - No message ever contains a value.
+- **Saving (`PUT .../environments/:name`):** the server accepts exactly `{ keys: [{ name, isBlank }] }`. Anything else, such as a `value` field, gets 400, and the error never repeats what was sent. Behind that, the database model refuses to store any other field (`strict: 'throw'`). That is two locks on the same door.
+- **New setting names** are added to the project as required (safe by default).
+- **Environment names ignore case:** `production` and `Production` are the same environment, found by a lowercase `nameKey`, and saving again updates it in place, so its id (used in fingerprints) never changes.
+- **`envDrift`** compares source and target:
+  - High: a required setting missing or blank in the target.
+  - Low: an optional setting missing from the target, or an extra setting in the target.
+  - Each setting gives one finding at most (D29).
+  - The fingerprint is `project:target:type:setting`, so the same problem is recognised in a later check.
+- **The proof:** a test sends values in four sneaky ways. Then it reads every document in the test database straight from the MongoDB driver and checks that the value is nowhere.
+
+**Interview questions**
+
+1. *Why strip `.env` values in the browser instead of on the server?*
+   If the server strips them, the values have already crossed the network and passed through server memory, logs and error handlers, where one bug could leak or store them. Doing it in the browser means the server never has them at all. The server still rejects any value field, in case a different client sends one, and the model refuses to store one: defence in depth.
+2. *Your tests failed at random, then passed with no code change. What was it, and how did you find it?*
+   Ten leftover dev-server processes were using the same MongoDB and slowing it down. The tests clear the test database before every test, so outside activity made data vanish mid-test and made queries time out. Clues: the failures were data disappearing or timeouts, never wrong answers; a failing test passed on the next run; and runs took 60–130 seconds instead of 7. I confirmed that the test runner itself runs files one at a time, which pointed outside the test run. Stopping the stray processes made three runs in a row pass.

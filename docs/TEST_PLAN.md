@@ -15,7 +15,7 @@ ReleaseGate checks a release before it goes live. It scans pasted or uploaded co
 - **Auto (unit):** an automated test of a pure function, with no database.
 - **Auto (API):** an automated test through HTTP with Supertest, against a separate test database.
 - **Manual:** a person follows the steps and records what they see.
-- `D1`–`D28` refer to decisions in `SPEC.md` → "Clarifications, risks and edge cases". The design is in `DESIGN.md`.
+- `D1`–`D30` refer to decisions in `SPEC.md` → "Clarifications, risks and edge cases". The design is in `DESIGN.md`.
 - IDs never change once written. Criteria added later get the next free number and sit in their topic's table, so numbers are not always in order.
 - Status starts empty. In Phase 5 each criterion gets **Pass** or **Fail** and a pointer to its evidence.
 
@@ -38,8 +38,8 @@ ReleaseGate checks a release before it goes live. It scans pasted or uploaded co
 |---|---|---|---|
 | AC-6 | `parseEnv` handles comments, blank lines, single and double quotes, and values containing `=`. It returns only `{ name, isBlank }` for each setting. | Auto (unit) | |
 | AC-7 | `parseEnv` reports malformed lines (no `=`, invalid name) and does not include them. | Auto (unit) | |
-| AC-8 | `PUT /api/projects/:id/environments/:name` creates an environment. A second call with the same name replaces it and does not create a duplicate. | Auto (API) | |
-| AC-9 | The server rejects an environment key with any field other than `name` and `isBlank` (for example `value`) with 400. | Auto (API) | |
+| AC-8 | `PUT /api/projects/:id/environments/:name` creates an environment. A second call with the same name replaces it and does not create a duplicate. Names are case-insensitive: `production` replaces `Production`, with the same id (D30). | Auto (API) | |
+| AC-9 | The server rejects an environment key with any field other than `name` and `isBlank` (for example `value`) with 400. The error response does not contain the value, and nothing is saved. | Auto (API) | |
 | AC-10 | A setting name seen for the first time is added to the project's settings as required (D5). | Auto (API) | |
 | AC-11 | When a user pastes a `.env`, the request sent by the browser contains no values. | Manual (browser network tab) | |
 
@@ -63,7 +63,7 @@ ReleaseGate checks a release before it goes live. It scans pasted or uploaded co
 |---|---|---|---|
 | AC-20 | A setting marked required in the project that is missing from the target, or blank in it, gives one High finding of type `missing_or_blank` (D1, D23). | Auto (unit) | |
 | AC-69 | A setting marked required in the project that is in neither the source nor the target still gives a High `missing_or_blank` finding (D23). | Auto (unit) | |
-| AC-21 | An optional setting in the source that is missing from the target gives a Low `optional_missing` finding. A setting in the target that is not in the source gives a Low `extra_in_target` finding (D23). | Auto (unit) | |
+| AC-21 | An optional setting in the source that is missing from the target gives a Low `optional_missing` finding. A setting in the target that is not in the source gives a Low `extra_in_target` finding (D23). Each setting gives at most one finding, at its highest severity (D29). | Auto (unit) | |
 | AC-22 | The env fingerprint is the same for the same project, target environment, type and setting name, and different if any of these changes. | Auto (unit) | |
 
 ### Check, score and verdict

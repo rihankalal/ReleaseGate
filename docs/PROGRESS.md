@@ -22,7 +22,7 @@ The user is short on time.
 | 1. Requirements | **Done** (approved 18 Dec 2026) | Explain the three rules; approve the acceptance criteria |
 | 2. Design | **Done** (approved 18 Dec 2026) | Design approved (explanation gate dropped) |
 | 3. Setup | **Done** (18 Dec 2026). Automated checks pass; the user checks the client on 5180 by hand | Both apps start, health route works, one sample test passes |
-| 4. Implementation | **In progress**: items 1–2 done | Per item: plan approved, tests pass, tried by hand, LEARNING and Code0 log notes written |
+| 4. Implementation | **In progress**: items 1–3 done | Per item: plan approved, tests pass, tried by hand, LEARNING and Code0 log notes written |
 | 5. System testing | Not started | Every criterion marked pass or fail with evidence |
 | 6. Fix and retest | Not started | No Critical or High bugs remain |
 | 7. Review | Not started | Agreed fixes done, all tests pass |
@@ -100,6 +100,29 @@ The user is short on time.
 - **Evidence:** `npm test --prefix server`: 4 files, 97 of 97 tests passed (54 for `secretScan`). This covers AC-12–19 and AC-64 on the unit side, plus a 200 KB worst-case speed test.
 - **Still to do in item 4:** the API half of AC-18 (no full secret in the response or the database) and passing `FINGERPRINT_KEY` from the config into the check route.
 
+### Phase 4, item 3: `parseEnv`, environments and `envDrift` (18 Dec 2026)
+
+- **Plan approved after the user's changes:**
+  - A repeated `.env` name uses its last occurrence, with a warning.
+  - `#` starts a comment only after whitespace or a closing quote.
+  - Environment names are case-insensitive (**D30**).
+  - A refused value is never echoed in an error.
+  - **D29** accepted (one env finding per setting).
+- **Built:**
+  - `client/src/utils/parseEnv.js`, which returns `{ keys, errors, warnings }` with no values
+  - `Environment` model with `nameKey` (unique `projectId + nameKey`) and key schema `strict: 'throw'`
+  - `connectDb` now uses `syncIndexes()`, which removed the old `projectId + name` index
+  - validators that never echo what was sent
+  - `PUT /api/projects/:id/environments/:name` (D5 settings first, then update in place or create)
+  - `server/src/services/envDrift.js` with `isInAnyEnvironment` for D21
+- **Docs:** D29 and D30 in `SPEC.md` (decisions table and data model); `TEST_PLAN.md` AC-8, AC-9 and AC-21 updated (range D1–D30); `DESIGN.md` §2, Flow A and `envDrift` updated.
+- **Problem found:** tests failed at random, with data vanishing mid-test and timeouts, because 10 leftover dev-server processes were using the database. Code0 stopped and reported. The user stopped the processes, and then 3 clean runs passed.
+- **Evidence:**
+  - `npm test --prefix server`: 6 files, 148 of 148 passed in 7.4 s.
+  - Client: 30 of 30 passed.
+  - This covers AC-6–10, AC-20–22, AC-69, and the no-values proof (refused, not echoed, and absent from a raw database read).
+- **Not checked by Code0:** AC-11 (browser network tab) needs the React page (item 6).
+
 ## Open questions
 
 None.
@@ -112,4 +135,6 @@ None yet.
 
 **User checks by hand (item 1):** run `npm run dev --prefix server`, then try `POST /api/projects` with a new name and again with the same name in different case (expect 201, then 409).
 
-Then Phase 4, item 3: `parseEnv`, environment routes, `envDrift` and tests. Show the plan and wait for "approved".
+**Before running tests:** make sure no leftover dev servers or watch-mode test runs are open. They share MongoDB and caused random test failures in item 3.
+
+Then Phase 4, item 4: check route, verdict and history. Show the plan and wait for "approved".

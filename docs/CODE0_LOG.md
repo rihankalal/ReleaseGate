@@ -86,3 +86,6 @@ Fill in one entry straight after each task. Choose the best 3-5 for the README. 
 - 18 Dec 2026, Phase 4 item 2: `secretScan` built from one pattern table. Decision D28: private keys show only `****`.
   The first test run had 4 failures: 3 from a fake Google key one character too long (test data), and 1 real bug: `${process.env.X}` was flagged as a random string. Fix: the random rule skips `${`.
   Result: `npm test --prefix server` 97 of 97 passed, including a 200 KB speed test against slow regexes.
+- 18 Dec 2026, Phase 4 item 3: `parseEnv` (client), the environment route and `envDrift` built. The user changed the plan before building: last occurrence wins, `#` starts a comment only after whitespace or a closing quote, case-insensitive environment names (D30), and no echo of a refused value. They accepted D29 (one env finding per setting).
+  Tests failed at random: data vanished mid-test and the database timed out, with runs of 60–134 s instead of about 7 s. Code0 stopped and reported instead of moving on. The user found 10 leftover dev-server processes using the database. After stopping them, the tests passed every time.
+  Result: server 148 of 148 passed, client 30 of 30 passed (the client's first tests).

@@ -29,7 +29,7 @@ There are three layers, and each has one job:
 | Collection | Fields | Notes |
 |---|---|---|
 | `projects` | `name`, `nameKey`, `settings [{ name, required }]` | `nameKey` is the name lowercased, trimmed, with spaces collapsed. A unique index on it gives 409 for duplicates (D13). |
-| `environments` | `projectId`, `name`, `keys [{ name, isBlank }]` | Unique on `projectId + name`. A PUT **updates in place**, so the id never changes. Env fingerprints use the id. |
+| `environments` | `projectId`, `name`, `nameKey`, `keys [{ name, isBlank }]` | `nameKey` is the name lowercased, trimmed, with spaces collapsed. Unique on `projectId + nameKey`, so names are case-insensitive and `name` keeps the typed form for display (D30). A PUT **updates in place**, so the id never changes. Env fingerprints use the id. Keys are stored with `strict: 'throw'`: any field other than `name` and `isBlank` is refused. |
 | `checks` | `projectId`, `sourceEnvId`, `targetEnvId`, `filesChecked [names]`, `filesRemoved [names]`, `findings [...]`, `score`, `verdict`, `blockingReasons [text]`, `createdAt` | Findings are stored inside the check, so each finding has its own `_id` that an override points to. |
 | `debts` | `projectId`, `checkId`, `findingType`, `fingerprint`, `location`, `severity`, `owner`, `reason`, `dueDate`, `status`, `closeReason`, `closedAt` | `status` is `open` or `closed`. `dueDate` is a `"YYYY-MM-DD"` string. A unique index on `projectId + fingerprint`, limited to open debts, enforces "cannot override again" (AC-36). |
 
@@ -70,6 +70,10 @@ There are three layers, and each has one job:
 
 Fingerprint: `projectId + targetEnvId + type + settingName`. This is a readable string, because it contains nothing secret.
 
+Each setting gives at most one finding, at its highest severity (D29). A setting name not in the project's settings is treated as required (D5).
+
+`isInAnyEnvironment(settingName, environments)` is true if any environment has the setting, blank included. The debt service uses it for D21 (`setting_removed`).
+
 ### `score(findings)`
 
 Adds 40 / 25 / 10 / 3 for each finding, capped at 100. Covered findings still count: the score describes risk, not debt.
@@ -96,10 +100,15 @@ The only place the server reads the clock. It returns today's date in IST (`Asia
 
 ### Flow A: Save an environment
 
-1. The user pastes a `.env`. `parseEnv` runs **in the browser** and returns `{ keys: [{ name, isBlank }], errors: [{ line, message }] }`. Values never leave it (AC-6, AC-7, AC-11).
+1. The user pastes a `.env`. `parseEnv` runs **in the browser** and returns `{ keys: [{ name, isBlank }], errors: [{ line, message }], warnings: [{ line, message }] }`. Values never leave it (AC-6, AC-7, AC-11).
+   - `errors` are lines left out: no `=`, an invalid name, an unclosed quote, or text after a closing quote.
+   - `warnings` are lines used anyway: a repeated name uses the **last** occurrence, with the warning "listed twice; the last one is used".
+   - A `#` starts a comment only after whitespace in an unquoted value, or after a closing quote.
+   - Messages never contain a value or the text of a line.
 2. The browser sends `PUT /api/projects/:id/environments/:name` with the keys only.
-3. The server rejects any key field other than `name` and `isBlank` (AC-9), then saves the environment, updating it in place if it exists.
-4. Any setting name the project has not seen before is added to its settings as **required** (D5).
+3. The server rejects any key field other than `name` and `isBlank` with 400, and the error never echoes what was sent (AC-9).
+4. Any setting name the project has not seen before is added to its settings as **required** (D5). This is written **before** the environment, so a failure between the two writes leaves an extra required setting (which blocks) rather than an unrequired one.
+5. The environment is found by `projectId + nameKey` (D30): updated in place (200) or created (201).
 
 ### Flow B: Run a check
 
