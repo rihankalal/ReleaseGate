@@ -14,7 +14,7 @@ export function VerdictTag({ verdict }) {
 export function VerdictPanel({ check }) {
   return (
     <section className={`verdict verdict-${check.verdict}`} aria-label="Verdict">
-      <svg className="gate" viewBox="0 0 132 96" aria-hidden="true">
+      <svg className="gate" viewBox="0 -60 132 152" aria-hidden="true">
         <rect className="gate-post" x="10" y="44" width="14" height="46" rx="2" />
         <g className="gate-arm">
           <rect x="17" y="46" width="108" height="11" rx="2" />

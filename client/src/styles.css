@@ -73,7 +73,8 @@ main {
   margin: 0 auto;
   padding: 2rem 1.25rem 4rem;
 }
-section + section {
+section + section,
+.note + section {
   margin-top: 2.5rem;
 }
 .page-head {
@@ -417,8 +418,7 @@ section.verdict h1,
   font-variant-numeric: tabular-nums;
 }
 .gate {
-  width: 8.25rem;
-  overflow: visible;
+  width: 6.5rem; /* the viewBox leaves room above for the raised arm */
 }
 .gate-post {
   fill: var(--ink);

@@ -163,6 +163,7 @@ Empty forms; invalid and unknown ids; very large text; more than 20 files; dupli
 | 3 | Reading the check form | Upload `index.js` from two folders | Both checked, or a warning | The second silently replaced the first | Medium | Fixed with a warning, in the browser run |
 | 4 | Code review, item 6 | Run a check with no files | Result says no code was scanned | Safe, with no mention of it | High | Fixed, in the browser run |
 | 5 | Code review, item 6 | Choose a `.env` file in the code file picker | Refused | Its values were sent to the server (never stored) | Medium | Fixed, in the browser run |
+| 6 | Used by hand | Open a Safe result | The raised gate stays inside the verdict panel | The gate covered the project name above it, and the heading below the yellow note had no space | Low | Fixed, the browser run now checks the gate position |
 
 ## 7. Phase 5 results (18 Dec 2026)
 
@@ -170,5 +171,6 @@ All 71 criteria and all 6 workflow steps pass.
 
 - **Automated:** 302 server tests and 42 client tests.
 - **Browser run:** a script served the built client and the server on a throwaway `_test` database, and used them in headless Chrome at 1280 px and 375 px. It did MW-1 to MW-6 and checked AC-11, AC-30, AC-53, AC-54, AC-55 and AC-56. A person should still look at the screens once.
+- **One unexplained failure:** after fix 6, one browser run stopped when a click timed out on the Demo project screen. The next 8 runs passed and the cause was not found.
 - **Database stopped (AC-52):** the connection to MongoDB was cut while the server ran. Reads, writes and the health route returned 503 "Database unavailable" in the standard format. The first request after the cut took 5 seconds to fail, and later ones failed at once. The server kept running and worked again when the connection returned.
 - **Bad input (section 5):** every item is covered by the automated tests or the browser run.
