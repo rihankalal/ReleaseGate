@@ -50,6 +50,8 @@ async function seedShop() {
   return { project, dev, prod, put };
 }
 
+const CLEAN = [{ name: 'clean.js', content: 'const a = 1;' }];
+
 let shop;
 const runCheck = (body, projectId = shop.project.id) =>
   request(app).post(`/api/projects/${projectId}/checks`).send(body);
@@ -129,6 +131,29 @@ describe('POST /api/projects/:id/checks: what is saved (AC-28)', () => {
   });
 });
 
+describe('the results of the three checks (AC-72, AC-73)', () => {
+  it('no code uploaded: the secret scan is skipped, so a clean comparison is incomplete, not safe', async () => {
+    await fillDbUrlInProduction();
+    const res = await runCheck(devToProd());
+    expect(res.body).toMatchObject({
+      verdict: 'incomplete',
+      score: 0,
+      results: {
+        secretScan: { status: 'skipped', count: 0 },
+        envDrift: { status: 'passed', count: 0 },
+        releaseDebt: { status: 'passed', open: 0, overdue: 0 },
+      },
+    });
+  });
+
+  it('a Low finding gives passed_with_notes when code was scanned', async () => {
+    const res = await runCheck({ sourceEnvId: shop.prod.id, targetEnvId: shop.dev.id, files: CLEAN });
+    expect(res.body.findings).toMatchObject([{ type: 'extra_in_target', severity: 'low' }]);
+    expect(res.body.verdict).toBe('passed_with_notes');
+    expect(res.body.results.envDrift).toEqual({ status: 'notes', count: 1, expected: 0 });
+  });
+});
+
 describe('POST /api/projects/:id/checks: open debt (read only in item 4)', () => {
   async function seedDebtFor(finding, extra = {}) {
     const location = finding.kind === 'env'
@@ -148,14 +173,14 @@ describe('POST /api/projects/:id/checks: open debt (read only in item 4)', () =>
     });
   }
 
-  it('AC-38: an open debt covers a matching High finding, giving released_with_debt', async () => {
+  it('AC-38: an open debt covers a matching High finding, giving passed_with_notes', async () => {
     const first = await runCheck(devToProd());
     await seedDebtFor(first.body.findings[0]);
 
-    const res = await runCheck(devToProd());
+    const res = await runCheck(devToProd({ files: CLEAN }));
 
     expect(res.body.findings[0]).toMatchObject({ setting: 'DB_URL', covered: true });
-    expect(res.body.verdict).toBe('released_with_debt');
+    expect(res.body.verdict).toBe('passed_with_notes');
     expect(res.body.blockingReasons).toEqual([]);
     expect(res.body.score).toBe(25); // covered findings still count
   });
@@ -192,19 +217,19 @@ describe('POST /api/projects/:id/checks: open debt (read only in item 4)', () =>
     const res = await runCheck(devToProd());
 
     expect(res.body.findings).toEqual([]);
-    expect(res.body.verdict).toBe('blocked');
+    expect(res.body.verdict).toBe('blocked_by_debt');
     expect(res.body.blockingReasons).toEqual(['Overdue debt: OLD_FLAG (due 2000-01-01)']);
   });
 
   it('debt due today (IST) is not overdue', async () => {
     const first = await runCheck(devToProd());
     await seedDebtFor(first.body.findings[0], { dueDate: todayIST() });
-    expect((await runCheck(devToProd())).body.verdict).toBe('released_with_debt');
+    expect((await runCheck(devToProd({ files: CLEAN }))).body.verdict).toBe('passed_with_notes');
   });
 
   it('closed debt does not count', async () => {
     await fillDbUrlInProduction();
-    const first = await runCheck(devToProd());
+    const first = await runCheck(devToProd({ files: CLEAN }));
     expect(first.body.verdict).toBe('safe');
     await Debt.create({
       projectId: shop.project.id,
@@ -220,7 +245,7 @@ describe('POST /api/projects/:id/checks: open debt (read only in item 4)', () =>
       closeReason: 'fixed',
       closedAt: new Date(),
     });
-    expect((await runCheck(devToProd())).body.verdict).toBe('safe');
+    expect((await runCheck(devToProd({ files: CLEAN }))).body.verdict).toBe('safe');
   });
 });
 
@@ -373,12 +398,12 @@ describe('no full secret or code reaches the response or the database (AC-18 API
     expect(everything).not.toContain(CODE_MARKER);
 
     const [raw] = await mongoose.connection.db.collection('checks').find({}).toArray();
-    const allowed = ['_id', 'kind', 'type', 'severity', 'file', 'line', 'masked', 'setting', 'fingerprint', 'fix', 'covered'];
+    const allowed = ['_id', 'kind', 'type', 'severity', 'file', 'line', 'masked', 'setting', 'fingerprint', 'fix', 'covered', 'expected'];
     for (const finding of raw.findings) {
       for (const field of Object.keys(finding)) expect(allowed).toContain(field);
     }
     expect(Object.keys(raw).sort()).toEqual(
-      ['__v', '_id', 'blockingReasons', 'createdAt', 'filesChecked', 'filesRemoved', 'findings', 'projectId', 'score', 'sourceEnvId', 'targetEnvId', 'updatedAt', 'verdict'].sort(),
+      ['__v', '_id', 'blockingReasons', 'createdAt', 'debtCounts', 'filesChecked', 'filesRemoved', 'findings', 'projectId', 'score', 'sourceEnvId', 'targetEnvId', 'updatedAt', 'verdict'].sort(),
     );
   });
 

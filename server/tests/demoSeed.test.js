@@ -40,7 +40,7 @@ it('AC-43 with seeded data: a debt overdue by two days blocks a check through th
 
   // The finding is covered, so its fingerprint matches and only the overdue debt blocks.
   expect(res.body.findings).toMatchObject([{ setting: 'DB_URL', covered: true }]);
-  expect(res.body.verdict).toBe('blocked');
+  expect(res.body.verdict).toBe('blocked_by_debt');
   expect(res.body.blockingReasons).toEqual([`Overdue debt: DB_URL (due ${due})`]);
 });
 
@@ -49,6 +49,6 @@ it('the latest demo check is blocked and has a High finding left to override', a
   const [latest, older] = await get(`${projectId}/checks`);
   expect(latest.verdict).toBe('blocked');
   expect(latest.findings.filter((f) => f.severity === 'high' && !f.covered)).toHaveLength(1);
-  expect(older.verdict).toBe('released_with_debt');
+  expect(older.verdict).toBe('passed_with_notes');
   expect((await get(`${projectId}/debts`))[0].checkId).toBe(older.id);
 });

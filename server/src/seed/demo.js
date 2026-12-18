@@ -8,7 +8,7 @@ import { secretScan } from '../services/secretScan.js';
 import { envDrift } from '../services/envDrift.js';
 import { addDays, locationFor, MAX_DEBT_DAYS } from '../services/debtRules.js';
 import { findOpenDebts } from '../services/debt.js';
-import { markCovered, score, verdict } from '../services/verdict.js';
+import { judge, markCovered } from '../services/verdict.js';
 
 export const DEMO_PROJECT_NAME = 'Demo project';
 const DAYS_OVERDUE = 2;
@@ -20,7 +20,13 @@ async function findOrCreateProject() {
   const nameKey = makeNameKey(DEMO_PROJECT_NAME);
   return Project.findOneAndUpdate(
     { nameKey },
-    { $set: { name: DEMO_PROJECT_NAME, settings: SETTINGS.map((name) => ({ name, required: true })) } },
+    {
+      $set: {
+        name: DEMO_PROJECT_NAME,
+        settings: SETTINGS.map((name) => ({ name, required: true })),
+        expectedFingerprints: [],
+      },
+    },
     { upsert: true, returnDocument: 'after', runValidators: true },
   );
 }
@@ -52,8 +58,7 @@ export async function seedDemo({ fingerprintKey, today }) {
       targetEnvId: target._id,
       filesChecked: files,
       findings,
-      score: score(findings),
-      ...verdict(findings, openDebts, checkDate),
+      ...judge({ findings, filesChecked: files }, openDebts, checkDate),
       ...extra,
     });
   };
@@ -76,7 +81,7 @@ export async function seedDemo({ fingerprintKey, today }) {
     dueDate,
     createdAt,
   });
-  await saveDemoCheck([], envFindings, overriddenOn, { _id: checkId, createdAt });
+  await saveDemoCheck(['src/app.js'], envFindings, overriddenOn, { _id: checkId, createdAt });
   const secretFindings = secretScan([DEMO_FILE], fingerprintKey);
   await saveDemoCheck([DEMO_FILE.name], [...secretFindings, ...envFindings], today);
   return { projectId: String(projectId) };

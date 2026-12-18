@@ -17,6 +17,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const scanned = { files: [cleanFile('clean.js')] }; // with no code a check is incomplete (D34)
 const setDaysLater = (days) => vi.setSystemTime(new Date(START.getTime() + days * DAY_MS));
 
 async function overrideFirst(check, dueDate = '2026-12-21') {
@@ -50,7 +51,7 @@ describe('secret debt', () => {
 
   it('AC-38: still there, so still open and covered', async () => {
     await makeDebtIn('a.js');
-    expect((await shop.check({ files: [googleFile('a.js')] })).verdict).toBe('released_with_debt');
+    expect((await shop.check({ files: [googleFile('a.js')] })).verdict).toBe('passed_with_notes');
     await expectOpen();
   });
 
@@ -63,8 +64,8 @@ describe('secret debt', () => {
 
   it('AC-40: stays open when its file is left out, or no files are sent', async () => {
     await makeDebtIn('a.js');
-    expect((await shop.check({ files: [cleanFile('other.js')] })).verdict).toBe('released_with_debt');
-    expect((await shop.check()).verdict).toBe('released_with_debt');
+    expect((await shop.check({ files: [cleanFile('other.js')] })).verdict).toBe('passed_with_notes');
+    expect((await shop.check()).verdict).toBe('incomplete');
     await expectOpen();
   });
 
@@ -119,7 +120,7 @@ describe('secret debt', () => {
       await Debt.collection.updateOne({}, { $push: { 'location.files': { file: 'b.js', line: 1 } } });
       return create(doc);
     });
-    expect((await shop.check({ files: [cleanFile('a.js')] })).verdict).toBe('released_with_debt');
+    expect((await shop.check({ files: [cleanFile('a.js')] })).verdict).toBe('passed_with_notes');
     await expectOpen();
   });
 
@@ -150,7 +151,7 @@ describe('env debt', () => {
     await shop.check({ targetEnvId: staging.id });
     await expectOpen();
 
-    expect((await shop.check()).verdict).toBe('safe');
+    expect((await shop.check(scanned)).verdict).toBe('safe');
     await expectClosed('fixed');
   });
 
@@ -169,7 +170,7 @@ describe('env debt', () => {
     const staging = await shop.putEnv('Staging', { API_KEY: false });
     await shop.check({ targetEnvId: staging.id });
     await expectOpen();
-    expect((await shop.check()).verdict).toBe('safe');
+    expect((await shop.check(scanned)).verdict).toBe('safe');
     await expectClosed('setting_removed');
   });
 
@@ -188,13 +189,13 @@ describe('overdue debt (rule 3)', () => {
 
   it('AC-43: blocks every new release once the due date has ended, even a clean one', async () => {
     setDaysLater(3); // 21 December, the due date itself
-    expect((await shop.check()).verdict).toBe('released_with_debt');
+    expect((await shop.check(scanned)).verdict).toBe('passed_with_notes');
     setDaysLater(4);
     const staging = await shop.putEnv('Staging', { API_KEY: false, DB_URL: false });
     const clean = await shop.check({ targetEnvId: staging.id });
     expect(clean.findings).toEqual([]);
     expect(clean).toMatchObject({
-      verdict: 'blocked',
+      verdict: 'blocked_by_debt',
       blockingReasons: ['Overdue debt: DB_URL (due 2026-12-21)'],
     });
   });
@@ -202,7 +203,7 @@ describe('overdue debt (rule 3)', () => {
   it('AC-44: a check that fixes it closes it first and is not blocked', async () => {
     setDaysLater(10);
     await shop.putEnv('Production', { API_KEY: false, DB_URL: false });
-    expect(await shop.check()).toMatchObject({ verdict: 'safe', blockingReasons: [] });
+    expect(await shop.check(scanned)).toMatchObject({ verdict: 'safe', blockingReasons: [] });
     await expectClosed('fixed');
   });
 });
@@ -245,7 +246,7 @@ describe('a failure between writes blocks (D32)', () => {
       blockingReasons: ['Check did not finish. Run it again.'],
     });
     expect((await onlyDebt()).status).toBe(status);
-    expect((await shop.check()).verdict).toBe('safe');
+    expect((await shop.check(scanned)).verdict).toBe('safe');
     await expectClosed('fixed');
   });
 });

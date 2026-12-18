@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { SEVERITY } from '../services/severity.js';
-import { VERDICT } from '../services/verdict.js';
+import { checkResults, VERDICT } from '../services/verdict.js';
 
 // One finding (DESIGN §2, D27). Only masked previews and fingerprints: there is no field
 // for code or a full secret, and strict: 'throw' refuses any field not listed here.
@@ -16,11 +16,12 @@ const findingSchema = new mongoose.Schema(
     fingerprint: { type: String, required: true },
     fix: { type: String, required: true },
     covered: { type: Boolean, required: true },
+    expected: Boolean, // Medium and Low only (D35)
   },
   { strict: 'throw' }, // keeps its own _id: overrides point to it (item 5)
 );
 
-const FINDING_FIELDS = ['kind', 'type', 'severity', 'file', 'line', 'masked', 'setting', 'fingerprint', 'fix', 'covered'];
+const FINDING_FIELDS = ['kind', 'type', 'severity', 'file', 'line', 'masked', 'setting', 'fingerprint', 'fix', 'covered', 'expected'];
 
 function findingToJSON(finding) {
   const json = { id: String(finding._id) };
@@ -39,6 +40,11 @@ const checkSchema = new mongoose.Schema(
     filesRemoved: { type: [String], default: [] }, // names only
     findings: { type: [findingSchema], default: [] },
     score: { type: Number, required: true, min: 0, max: 100 },
+    // Open debt when the check ran. Debt changes later, so a count read now would be wrong.
+    debtCounts: {
+      open: { type: Number, default: 0, min: 0 },
+      overdue: { type: Number, default: 0, min: 0 },
+    },
     verdict: { type: String, enum: Object.values(VERDICT), required: true },
     blockingReasons: { type: [String], default: [] },
   },
@@ -54,6 +60,7 @@ const checkSchema = new mongoose.Schema(
         filesRemoved: ret.filesRemoved,
         findings: ret.findings.map(findingToJSON),
         score: ret.score,
+        results: checkResults(ret),
         verdict: ret.verdict,
         blockingReasons: ret.blockingReasons,
         createdAt: ret.createdAt,

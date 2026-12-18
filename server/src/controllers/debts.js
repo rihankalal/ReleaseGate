@@ -1,12 +1,12 @@
 import { Project } from '../models/Project.js';
-import { Check } from '../models/Check.js';
 import { Debt } from '../models/Debt.js';
-import { badRequest, conflict, notFound } from '../errors.js';
-import { assertNoOpenDebt, createDebt, UNFINISHED_REASON } from '../services/debt.js';
+import { badRequest, notFound } from '../errors.js';
+import { assertNoOpenDebt, createDebt } from '../services/debt.js';
 import { DEBT_STATUS } from '../services/debtStatus.js';
 import { isDueDateAllowed, MAX_DEBT_DAYS, overrideRefusal } from '../services/debtRules.js';
 import { isOverdue } from '../services/verdict.js';
 import { todayIST } from '../services/clock.js';
+import { findChangeableFinding } from './changeableFinding.js';
 
 const MAX_OWNER_LENGTH = 100;
 const MAX_REASON_LENGTH = 500;
@@ -41,17 +41,7 @@ function readPromise(body, today) {
 // POST /api/checks/:id/overrides (DESIGN Flow C). The order of the checks is part of the design:
 // a Critical finding gets its own message even when other fields are missing (AC-31).
 export async function overrideFinding(req, res) {
-  const check = await Check.findById(req.params.id);
-  if (!check) throw notFound('Check not found', 'id');
-  const latest = await Check.findOne({ projectId: check.projectId }).sort({ createdAt: -1, _id: -1 });
-  if (String(latest?._id) !== String(check._id)) {
-    throw conflict('Only the latest check can be overridden. Open the latest check and try again');
-  }
-  // D32: an unfinished check stays blocked until a new check runs, so an override can't settle it.
-  if (check.blockingReasons.includes(UNFINISHED_REASON)) throw conflict(UNFINISHED_REASON);
-
-  const finding = check.findings.id(req.body.findingId);
-  if (!finding) throw notFound('Finding not found on this check', 'findingId');
+  const { check, finding } = await findChangeableFinding(req.params.id, req.body.findingId);
   const refusal = overrideRefusal(finding.severity);
   if (refusal) throw badRequest(refusal, 'findingId');
   await assertNoOpenDebt(check.projectId, finding.fingerprint);

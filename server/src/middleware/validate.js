@@ -219,6 +219,16 @@ export function validateOverride(req, res, next) {
   next();
 }
 
+/** PUT /api/checks/:id/findings/:findingId/expected: exactly { expected: true | false } (D35). */
+export function validateExpected(req, res, next) {
+  const body = req.body;
+  if (!isPlainObject(body) || Object.keys(body).some((field) => field !== 'expected')) {
+    next(badRequest('Request body must be exactly { expected: true or false }'));
+    return;
+  }
+  next(typeof body.expected === 'boolean' ? undefined : badRequest('expected must be true or false', 'expected'));
+}
+
 /** PUT /api/projects/:id/settings: { settings: [{ name, required }] } (AC-5). */
 export function validateUpdateSettings(req, res, next) {
   const settings = req.body?.settings;

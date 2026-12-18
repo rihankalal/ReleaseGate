@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
-import { app, FAKE, expectStandardError, googleFile, makeShop } from './shop.js';
+import { app, cleanFile, FAKE, expectStandardError, googleFile, makeShop } from './shop.js';
 import { Check } from '../src/models/Check.js';
 import { Debt } from '../src/models/Debt.js';
 
@@ -25,7 +25,7 @@ afterEach(() => {
 
 describe('a valid override (AC-37, D2)', () => {
   it('creates the debt and returns the same check with its new verdict', async () => {
-    const check = await shop.check();
+    const check = await shop.check({ files: [cleanFile('a.js')] });
     expect(check.verdict).toBe('blocked');
 
     const res = await shop.override(check.id, details({ findingId: check.findings[0].id, owner: '  Asha ' }));
@@ -33,7 +33,7 @@ describe('a valid override (AC-37, D2)', () => {
     expect(res.status).toBe(201);
     expect(res.body.check).toMatchObject({
       id: check.id,
-      verdict: 'released_with_debt',
+      verdict: 'passed_with_notes',
       blockingReasons: [],
       score: 25,
     });
@@ -193,5 +193,5 @@ it('a failure after the debt is saved leaves the check blocked, and the next che
   expect(res.status).toBe(500);
   expect(await Debt.countDocuments()).toBe(1);
   expect((await request(app).get(`/api/checks/${check.id}`)).body.verdict).toBe('blocked');
-  expect((await shop.check()).verdict).toBe('released_with_debt');
+  expect((await shop.check({ files: [cleanFile('a.js')] })).verdict).toBe('passed_with_notes');
 });

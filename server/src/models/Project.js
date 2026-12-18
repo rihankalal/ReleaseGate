@@ -23,6 +23,8 @@ const projectSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     nameKey: { type: String, required: true, unique: true },
     settings: { type: [settingSchema], default: [] },
+    // Findings the team marked as expected (D35). Fingerprints only, so nothing secret is stored.
+    expectedFingerprints: { type: [String], default: [] },
   },
   {
     timestamps: true,

@@ -3,10 +3,11 @@
 
 import { Check } from '../models/Check.js';
 import { Debt } from '../models/Debt.js';
+import { Project } from '../models/Project.js';
 import { conflict, notFound } from '../errors.js';
 import { DEBT_STATUS } from './debtStatus.js';
 import { closeReasonFor, locationFor, newFilesFor } from './debtRules.js';
-import { markCovered, score, verdict, VERDICT } from './verdict.js';
+import { judge, markCovered, markExpected, VERDICT } from './verdict.js';
 
 const DUPLICATE_KEY_CODE = 11000;
 export const UNFINISHED_REASON = 'Check did not finish. Run it again.';
@@ -16,6 +17,12 @@ const openDebtExists = () =>
 
 export async function findOpenDebts(projectId) {
   return Debt.find({ projectId, status: DEBT_STATUS.OPEN }).lean();
+}
+
+/** Findings with covered and expected set from the project as it is now. */
+async function markFindings(projectId, findings, openDebts) {
+  const project = await Project.findById(projectId).select('expectedFingerprints').lean();
+  return markExpected(markCovered(findings, openDebts), project?.expectedFingerprints ?? []);
 }
 
 /** D33: an open debt also lists files where its secret turned up later. Can only delay closing. */
@@ -43,13 +50,14 @@ async function closeDebt({ debt, closeReason }) {
   );
 }
 
-/** Works out a saved check's verdict from the debts open in the database now, and saves it. */
-async function settleVerdict(check, today) {
+/** Works out a saved check's verdict from the project's debts and expected findings now, and saves it. */
+export async function settleVerdict(check, today) {
   const openDebts = await findOpenDebts(check.projectId);
-  const findings = markCovered(check.toObject().findings, openDebts);
+  const { findings: saved, filesChecked } = check.toObject();
+  const findings = await markFindings(check.projectId, saved, openDebts);
   const settled = await Check.findByIdAndUpdate(
     check._id,
-    { $set: { findings, ...verdict(findings, openDebts, today) } },
+    { $set: { findings, ...judge({ findings, filesChecked }, openDebts, today) } },
     { returnDocument: 'after', runValidators: true },
   );
   if (!settled) throw notFound('Check not found', 'id');
@@ -75,12 +83,13 @@ export async function saveCheck(details, findings, envContext, today) {
     .map((debt) => ({ debt, closeReason: closeReasonFor(debt, context) }))
     .filter(({ closeReason }) => closeReason !== null);
 
-  const covered = markCovered(findings, openDebts);
-  const result =
-    closing.length > 0
-      ? { verdict: VERDICT.BLOCKED, blockingReasons: [UNFINISHED_REASON] }
-      : verdict(covered, openDebts, today);
-  const check = await Check.create({ ...details, findings: covered, score: score(findings), ...result });
+  const marked = await markFindings(details.projectId, findings, openDebts);
+  const check = await Check.create({
+    ...details,
+    findings: marked,
+    ...judge({ findings: marked, filesChecked }, openDebts, today),
+    ...(closing.length > 0 && { verdict: VERDICT.BLOCKED, blockingReasons: [UNFINISHED_REASON] }),
+  });
   if (closing.length === 0) return check;
 
   for (const item of closing) await closeDebt(item);
