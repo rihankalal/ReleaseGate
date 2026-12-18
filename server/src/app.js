@@ -1,6 +1,7 @@
 import express from 'express';
 import healthRouter from './routes/health.js';
 import projectsRouter from './routes/projects.js';
+import checksRouter from './routes/checks.js';
 import { requestLog } from './middleware/requestLog.js';
 import { requireDb } from './middleware/requireDb.js';
 import { notFound } from './middleware/notFound.js';
@@ -24,6 +25,7 @@ export function createApp({ fingerprintKey } = {}) {
   app.use('/api/health', healthRouter);
   app.use('/api', requireDb());
   app.use('/api/projects', projectsRouter);
+  app.use('/api/checks', checksRouter);
   app.use(notFound);
   app.use(errorHandler);
   return app;

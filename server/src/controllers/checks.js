@@ -26,6 +26,20 @@ const plainEnvironment = (env) => ({
   keys: env.keys.map(({ name, isBlank }) => ({ name, isBlank })),
 });
 
+// GET /api/projects/:id/checks: history, newest first (AC-29).
+export async function listChecks(req, res) {
+  const project = await findProjectOr404(req.params.id);
+  const checks = await Check.find({ projectId: project._id }).sort({ createdAt: -1, _id: -1 });
+  res.status(200).json(checks);
+}
+
+// GET /api/checks/:id: one check, so the Result screen survives a refresh (D9).
+export async function getCheck(req, res) {
+  const check = await Check.findById(req.params.id);
+  if (!check) throw notFound('Check not found', 'id');
+  res.status(200).json(check);
+}
+
 // POST /api/projects/:id/checks (DESIGN Flow B). Code exists only in this request's memory:
 // only file names, masked previews and fingerprints are saved.
 // Step 4 (closing fixed debt) is added in item 5; until then open debts are only read.
