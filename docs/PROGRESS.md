@@ -22,7 +22,7 @@ The user is short on time.
 | 1. Requirements | **Done** (approved 18 Dec 2026) | Explain the three rules; approve the acceptance criteria |
 | 2. Design | **Done** (approved 18 Dec 2026) | Design approved (explanation gate dropped) |
 | 3. Setup | **Done** (18 Dec 2026). Automated checks pass; the user checks the client on 5180 by hand | Both apps start, health route works, one sample test passes |
-| 4. Implementation | Not started | Per item: plan approved, tests pass, tried by hand, LEARNING and Code0 log notes written |
+| 4. Implementation | **In progress**: item 1 done | Per item: plan approved, tests pass, tried by hand, LEARNING and Code0 log notes written |
 | 5. System testing | Not started | Every criterion marked pass or fail with evidence |
 | 6. Fix and retest | Not started | No Critical or High bugs remain |
 | 7. Review | Not started | Agreed fixes done, all tests pass |
@@ -75,6 +75,20 @@ The user is short on time.
 - **Plan checks timed out**, because `npm run dev` never exits. From now on, plan checks list only commands that finish.
 - Plan revised twice, for the two port clashes. Each revision was approved by the user.
 
+### Phase 4, item 1: project routes, validation and error handling (18 Dec 2026)
+
+- Plan for items 1 and 2 approved. User decisions: project names at most 100 characters; plain success responses (no envelope); private key preview `****` (D28, item 2).
+- **Built:**
+  - `errors.js` (`AppError`) and an error handler giving the standard format, with 400 / 404 / 409 / 413 / 503 / 500
+  - middleware for "database down" (503), unknown routes (404) and request logging (no bodies)
+  - hand-written validators
+  - `Project` model (unique `nameKey`) and `Environment` model
+  - project controller and routes: `POST /api/projects`, `GET /api/projects`, `GET /api/projects/:id` (with environments), `PUT /api/projects/:id/settings`
+- **Fix found by the tests:** models built indexes on import, before the connection existed. `connectDb` now builds indexes after connecting, with `autoIndex`/`autoCreate` off.
+- **Test setup:** clears every collection before each test (AC-57).
+- **Evidence:** `npm test --prefix server`: 3 files, 43 of 43 tests passed. This covers AC-1–5, AC-48, AC-49, AC-51, AC-60, the 413 part of AC-50 and the automated half of AC-52.
+- **Not checked by Code0:** trying the routes by hand against the dev server (user).
+
 ## Open questions
 
 None.
@@ -85,8 +99,6 @@ None yet.
 
 ## Next step
 
-**User checks by hand:**
-1. Run `npm run dev --prefix server` and `npm run dev --prefix client`.
-2. Open `http://localhost:5180`. It should say "Server: ok, database: connected".
+**User checks by hand (item 1):** run `npm run dev --prefix server`, then try `POST /api/projects` with a new name and again with the same name in different case (expect 201, then 409).
 
-Then Phase 4, item 1: server setup, database connection, project routes and error handling. Show the plan and wait for "approved".
+Then Phase 4, item 2: `secretScan` and its tests (already in the approved plan).

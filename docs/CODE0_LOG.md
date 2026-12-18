@@ -80,3 +80,6 @@ Fill in one entry straight after each task. Choose the best 3-5 for the README. 
 - 18 Dec 2026, Phase 3: two port clashes, each needing a plan revision. MongoDB moved to 27018 (27017 taken). The client moved to 5180 with `strictPort`, because Vite quietly switched to 5174 when 5173 was taken, and the check on 5173 reached another project's page.
   Plan checks that ran `npm run dev` timed out, because a dev server never exits. Code0 also listed dev servers as checks, which was wrong. Fix: plan checks now list only commands that finish, and the user checks dev servers by hand.
   Result: `npm test` 1 of 1 server test passed, the client build passed, and `/api/health` on 4000 returned connected.
+- 18 Dec 2026, Phase 4 item 1: project routes, validation and one error handler built. Decisions: names capped at 100 characters; success responses are the plain object.
+  The first test run failed: models tried to build indexes on import, before the database connected (buffering is off). This would also have left the real server without the unique-name index. Fix: `connectDb` builds indexes after connecting.
+  Result: `npm test --prefix server` 43 of 43 passed.

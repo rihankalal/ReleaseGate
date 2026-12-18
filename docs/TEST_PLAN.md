@@ -15,7 +15,7 @@ ReleaseGate checks a release before it goes live. It scans pasted or uploaded co
 - **Auto (unit):** an automated test of a pure function, with no database.
 - **Auto (API):** an automated test through HTTP with Supertest, against a separate test database.
 - **Manual:** a person follows the steps and records what they see.
-- `D1`–`D27` refer to decisions in `SPEC.md` → "Clarifications, risks and edge cases". The design is in `DESIGN.md`.
+- `D1`–`D28` refer to decisions in `SPEC.md` → "Clarifications, risks and edge cases". The design is in `DESIGN.md`.
 - IDs never change once written. Criteria added later get the next free number and sit in their topic's table, so numbers are not always in order.
 - Status starts empty. In Phase 5 each criterion gets **Pass** or **Fail** and a pointer to its evidence.
 
@@ -53,7 +53,7 @@ ReleaseGate checks a release before it goes live. It scans pasted or uploaded co
 | AC-15 | A random-looking string is found as Medium. | Auto (unit) | |
 | AC-16 | Normal code with no secrets produces no findings. | Auto (unit) | |
 | AC-17 | Each finding reports the correct file name and line number. A private key block is reported on its `BEGIN` line. | Auto (unit) | |
-| AC-18 | Each finding has a masked preview and a fix. A known key shows its first 4 characters then `****`; a password or random-looking string shows only `****` (D17). The full secret never appears in the API response or the database. | Auto (unit + API) + Manual (database inspection) | |
+| AC-18 | Each finding has a masked preview and a fix. A known key shows its first 4 characters then `****`; a password or random-looking string shows only `****` (D17). A private key shows only `****` (D28). The full secret never appears in the API response or the database. | Auto (unit + API) + Manual (database inspection) | |
 | AC-19 | The same secret in two files gives the same fingerprint. | Auto (unit) | |
 | AC-64 | One piece of text gives only one finding, at its highest severity. `password = "<fake AWS key>"` gives one Critical finding, not a Critical, a High and a Medium, and the score counts it once (D18). | Auto (unit) | |
 

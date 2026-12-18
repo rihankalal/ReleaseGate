@@ -72,3 +72,31 @@ When a team ships with a known High problem, the app records it as debt with an 
    It separates building the app from running it. `server.js` connects to the real database and listens on a port. The tests import the app and hand it to Supertest, which sends requests in memory without opening a port. That makes tests faster, and two test runs can never fight over a port.
 2. *How do you stop tests from wiping your development data?*
    The tests use their own database (`releasegate_test`), and the test setup checks the name before connecting: if it doesn't end in `_test`, it throws an error and nothing runs. A wrong setting in `.env` therefore fails loudly instead of clearing real data.
+
+## Phase 4, item 1: project routes, validation and error handling
+
+**What it does:** lets the app create, list and open projects, and mark settings as required or optional. Every mistake gets one clear error in the same format: `{ "error": { "message", "field" } }`.
+
+**How it works, simply:**
+- **A request passes through a chain**, in this order:
+  1. log (method, path, status, time; never the body)
+  2. read the JSON (at most 1 MB)
+  3. is the database up? (if not, 503)
+  4. the route's validator (if the input is bad, 400 naming the field)
+  5. the controller (does the work)
+- **Any step that fails throws an `AppError`** with a status. One error handler at the end turns every error into the standard format:
+  - 413 for a body that is too large
+  - 400 for broken JSON
+  - 409 for a duplicate name
+  - 503 when the database is down
+  - 500 "Something went wrong" for anything else, with no stack trace
+- **Duplicate names:** each project stores a `nameKey`: the name trimmed, with spaces collapsed and in lowercase. A unique index on it makes "Shop App" and " shop  app " clash, and MongoDB itself refuses the second one, which becomes a 409.
+- **Bad ids** are rejected with 400 before any query. A good id that isn't found gives 404.
+- **Indexes are built after connecting.** The models are loaded before the database connects. With query buffering off, they must not try to build their indexes at load time, so `connectDb` builds them once connected.
+
+**Interview questions**
+
+1. *Why enforce unique names with a database index instead of "find first, then insert"?*
+   Two requests can both "find nothing" at the same moment and both insert. A unique index makes MongoDB the single referee: the second insert fails with error 11000, which the error handler turns into 409. The check and the write happen as one step.
+2. *Why one central error handler instead of `res.status(400)` in each route?*
+   Every error then has the same shape, so the client needs one way to show errors. Unexpected errors can't leak a stack trace or internal message by accident. Routes just throw; Express 5 passes rejected promises to the handler, so no try/catch is needed.

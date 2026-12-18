@@ -200,6 +200,12 @@ Details are in `docs/DESIGN.md`.
 | D26 | Status codes beyond 400, 404 and the duplicate-name 409: overriding a finding on an older check, or a problem that already has open debt, returns 409; a request over 1 MB returns 413; the database being unavailable returns 503. All use the standard error format. | These are conflicts with current state, not bad input, and 413 is the standard code for a request that is too large. |
 | D27 | Each stored finding also has `fix` (fixed advice text for its type) and `covered` (open debt matches its fingerprint). A check also stores `blockingReasons`. | The Result screen can show what to do and why it is blocked after a refresh. None of these contain user data. |
 
+### Decisions from Phase 4 (18 Dec 2026)
+
+| # | Decision | Why |
+|---|---|---|
+| D28 | A private key block's masked preview is `****` only. This refines D17 for this one type: other known key formats still show their first 4 characters followed by `****`. | A private key always starts with `-----BEGIN`, so its first 4 characters are dashes. `----****` tells the user nothing. The type and the `BEGIN` line number already say what and where it is. |
+
 ### Data model additions caused by these decisions
 
 - `projects`: add `nameKey` (lowercased, trimmed, spaces collapsed), unique, needed by D13.
