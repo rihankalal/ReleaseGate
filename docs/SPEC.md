@@ -205,6 +205,8 @@ Details are in `docs/DESIGN.md`.
 | # | Decision | Why |
 |---|---|---|
 | D28 | A private key block's masked preview is `****` only. This refines D17 for this one type: other known key formats still show their first 4 characters followed by `****`. | A private key always starts with `-----BEGIN`, so its first 4 characters are dashes. `----****` tells the user nothing. The type and the `BEGIN` line number already say what and where it is. |
+| D29 | Env drift gives at most **one finding per setting**, at its highest severity. A required setting that is blank in the target and not in the source gives only High `missing_or_blank`, not also Low `extra_in_target`. | The same idea as D18 for secrets: two findings for one setting inflate the score and make the user deal with the "same" thing twice. The High one decides what the team must do. |
+| D30 | Environment names are **case-insensitive** within a project. Each environment stores `nameKey` (trimmed, spaces collapsed, lowercased), with a unique index on `projectId + nameKey`. The typed `name` is kept for display. A PUT to `production` when `Production` exists replaces that environment in place (same id), and the display name becomes the form typed in that PUT. | "Production" and "production" are the same place to a person. Two environments that look alike would split comparisons and debt. Updating in place keeps env fingerprints, which use the id, stable. |
 
 ### Data model additions caused by these decisions
 
