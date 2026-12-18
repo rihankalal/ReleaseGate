@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import request from 'supertest';
-import { createApp } from '../src/app.js';
+import { testApp } from './helpers.js';
 import { Project, makeNameKey } from '../src/models/Project.js';
 import { Environment } from '../src/models/Environment.js';
 
-const app = createApp();
+const app = testApp();
 const UNKNOWN_ID = '0123456789abcdef01234567';
 
 /** AC-48: every error has { error: { message, field? } } and nothing else. */

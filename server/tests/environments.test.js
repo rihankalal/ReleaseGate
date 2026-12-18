@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
-import { createApp } from '../src/app.js';
+import { testApp } from './helpers.js';
 import { Project, makeNameKey } from '../src/models/Project.js';
 import { Environment } from '../src/models/Environment.js';
 
-const app = createApp();
+const app = testApp();
 const UNKNOWN_ID = '0123456789abcdef01234567';
 // A distinctive value that must never be stored or sent back.
 const MARKER = 'marker-' + 'secret-value-' + '5a9c7e';

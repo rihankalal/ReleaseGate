@@ -17,6 +17,6 @@ try {
   process.exit(1);
 }
 
-createApp().listen(config.port, () => {
+createApp({ fingerprintKey: config.fingerprintKey }).listen(config.port, () => {
   console.log(`ReleaseGate server listening on port ${config.port}`);
 });
