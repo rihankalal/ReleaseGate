@@ -35,7 +35,13 @@
   gap: 1rem 1.75rem;
   padding: 1.5rem;
   background: var(--wash);
+  border: 1px solid var(--tone);
   border-radius: 10px;
+}
+/* Grey on the grey page would nearly disappear. */
+.verdict.tone-grey {
+  background: var(--sheet);
+  border-width: 2px;
 }
 .verdict h1 {
   font-size: clamp(1.9rem, 6vw, 2.75rem);
@@ -65,7 +71,14 @@
   color: var(--tone);
 }
 .gate {
-  width: 6.5rem; /* the viewBox leaves room above for the raised arm */
+  width: 8.5rem;
+}
+.gate-badge {
+  fill: var(--badge);
+}
+/* Moves the middle of the drawing to the middle of the badge, for each arm position. */
+.gate-drawing {
+  transform: translate(75px, 75px) scale(var(--gate-scale, 1)) translate(var(--gate-x, -67px), var(--gate-y, -66px));
 }
 .gate-post {
   fill: var(--ink);
@@ -86,11 +99,20 @@
 /* Closed for red and grey, half way for amber, raised only for Safe. */
 .verdict.tone-amber {
   --arm: -32deg;
+  --gate-scale: 0.95;
+  --gate-x: -60px;
+  --gate-y: -42px;
 }
 .verdict.tone-green {
   --arm: -78deg;
+  --gate-scale: 0.84;
+  --gate-x: -28px;
+  --gate-y: -17px;
 }
 @media (min-width: 46rem) {
+  .gate {
+    width: 10.5rem;
+  }
   .verdict {
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
@@ -124,7 +146,6 @@
   padding: 1rem 1.1rem;
   background: var(--sheet);
   border: 1px solid var(--line);
-  border-top: 4px solid var(--tone);
   border-radius: 8px;
 }
 .card-head {
@@ -148,7 +169,6 @@
   overflow-wrap: anywhere;
   background: var(--sheet);
   border: 1px solid var(--line);
-  border-left: 5px solid var(--tone, var(--grey));
   border-radius: 8px;
 }
 .finding-head {
@@ -173,10 +193,30 @@
   width: 1rem;
   height: 1rem;
 }
-/* Critical is the only filled tag, so it stands apart from High. */
-.severity-critical {
-  color: var(--on-ink);
-  background: var(--red);
+/* Overdue debt blocks every release, so it looks like the Blocked banner. */
+.finding.overdue {
+  background: var(--wash);
+  border-color: var(--tone);
+}
+.due-late {
+  font-weight: 700;
+  color: var(--tone);
+}
+
+/* A check that was skipped, and what to do about it */
+.callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem 1.5rem;
+  padding: 1rem 1.1rem;
+  background: var(--sheet);
+  border: 1px solid var(--tone);
+  border-radius: 8px;
+}
+.callout p {
+  flex: 1 1 18rem;
 }
 .override {
   margin-top: 0.5rem;

@@ -3,6 +3,7 @@ import { api } from '../api/client.js';
 import { useFieldErrors } from '../hooks/useFieldErrors.js';
 import { useSubmit } from '../hooks/useLoad.js';
 import { count } from '../utils/labels.js';
+import { maskEnv } from '../utils/maskEnv.js';
 import { parseEnv } from '../utils/parseEnv.js';
 import { DropZone } from './DropZone.jsx';
 import { ErrorBox, Field, RequiredHint } from './States.jsx';
@@ -56,6 +57,7 @@ function nameProblem(name) {
 export function EnvForm({ projectId, environments, onSaved }) {
   const [name, setName] = useState('');
   const [text, setText] = useState('');
+  const [editing, setEditing] = useState(false); // values show only while the box is in use
   const [saved, setSaved] = useState('');
   const { busy, error, run } = useSubmit();
   const reading = useSubmit();
@@ -113,8 +115,13 @@ export function EnvForm({ projectId, environments, onSaved }) {
           </>
         )}
       </Field>
+      <DropZone
+        label="Choose a .env file"
+        onFiles={([file]) => reading.run(async () => setText(await file.text()))}
+      />
+      <ErrorBox error={reading.error && new Error('Could not read that file. Choose it again.')} />
       <Field
-        label=".env contents"
+        label="Or paste the .env contents"
         hint="Values are removed here, in your browser, before anything is sent."
         error={errorFor('text')}
         required
@@ -123,20 +130,19 @@ export function EnvForm({ projectId, environments, onSaved }) {
           <textarea
             {...props}
             rows={5}
-            value={text}
+            value={editing ? text : maskEnv(text)}
             spellCheck={false}
             autoComplete="off"
             placeholder={'DB_URL=…\nAPI_KEY='}
-            onBlur={() => text !== '' && leave('text')}
+            onFocus={() => setEditing(true)}
+            onBlur={() => {
+              setEditing(false);
+              if (text !== '') leave('text');
+            }}
             onChange={(e) => setText(e.target.value)}
           />
         )}
       </Field>
-      <DropZone
-        label="Choose a .env file"
-        onFiles={([file]) => reading.run(async () => setText(await file.text()))}
-      />
-      <ErrorBox error={reading.error && new Error('Could not read that file. Choose it again.')} />
       <SendPreview keys={keys} />
       <Problems title="These lines will be left out:" items={errors} />
       <Problems title="Check these lines:" items={warnings} />

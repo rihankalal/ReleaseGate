@@ -37,5 +37,9 @@ export function dueDateRange(now = new Date()) {
 /** "2026-12-21" -> "21 Dec 2026" */
 export const formatDay = (date) => DAY.format(new Date(`${date}T00:00:00Z`));
 
+/** Whole days since the due date ended, in IST. Both are calendar days, so the time of day never matters. */
+export const daysLate = (dueDate, now = new Date()) =>
+  Math.max(0, Math.round((Date.parse(ISO_DAY.format(now)) - Date.parse(dueDate)) / DAY_MS));
+
 /** An ISO time -> "18 Dec 2026, 17:40" in IST */
 export const formatTime = (iso) => DAY_TIME.format(new Date(iso));

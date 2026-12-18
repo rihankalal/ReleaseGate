@@ -235,3 +235,7 @@ When a team ships with a known High problem, the app records it as debt with an 
    "Passed" would be a false claim when the secret scan never ran, so Incomplete must win over it. But if a required setting is missing, the release is blocked whether or not code was uploaded. Showing Incomplete there would hide the more serious answer.
 2. *Could "Mark as expected" be used to hide a real problem?*
    Not one that blocks. The server refuses it for Critical and High, and checks the severity again each time it applies a stored mark. For Medium and Low it is a person's judgement: the finding stays on the page with an "Expected" label, is counted on its card, and can be undone.
+
+**Added in the polish:**
+- **Dots for `.env` values:** `maskEnv` reuses `parseEnv`, so both agree on what is a name and what is a value. A line it can't read is hidden completely, because it may be part of a secret. The dots always have one length, so they don't show how long a value is.
+- **Days late:** counted in calendar days in IST, not in hours, so it changes at midnight like the overdue rule does.

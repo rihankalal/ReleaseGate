@@ -4,6 +4,7 @@ import { addFiles, fileProblem, formatSize, MAX_FILES, MAX_TOTAL_BYTES, requestB
 import { DropZone } from './DropZone.jsx';
 import { ErrorBox, Field } from './States.jsx';
 
+export const CODE_FILES_ID = 'code-files';
 export const NO_PASTE = Object.freeze({ name: '', content: '' });
 
 async function readFile(file) {
@@ -29,7 +30,7 @@ function ChosenFiles({ files, onRemove }) {
   return (
     <>
       <p className="hint file-count" role="status">
-        {files.length} of {MAX_FILES} files, {formatSize(requestBytes(files))} of {formatSize(MAX_TOTAL_BYTES)}
+        {files.length} of {MAX_FILES} files · {formatSize(requestBytes(files))} of {formatSize(MAX_TOTAL_BYTES)}
       </p>
       {files.length > 0 && (
         <ul className="chips" aria-label="Files in this check">
@@ -74,7 +75,7 @@ export function FilePicker({ files, onChange, paste, onPaste, pasteError }) {
   };
 
   return (
-    <fieldset>
+    <fieldset id={CODE_FILES_ID}>
       <legend>Code files</legend>
       <DropZone
         label="Choose files"

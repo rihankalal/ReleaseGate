@@ -64,6 +64,7 @@ describe('FindingRow', () => {
   it('a Critical finding has no button', () => {
     const html = row({ severity: 'critical' });
     expect(html).not.toContain('<button');
+    expect(html).toContain('Fix required');
     expect(html).toContain('never be overridden');
   });
 

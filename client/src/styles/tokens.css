@@ -6,9 +6,9 @@
   --ground: #eef1f0;
   --sheet: #ffffff;
   --ink: #18211f;
-  --ink-soft: #4c5a56;
+  --ink-soft: #3a4743;
   --on-ink: #ffffff;
-  --on-ink-soft: #c3cfcb;
+  --on-ink-soft: #e1e9e6;
   --line: #c9d1ce;
   --field-line: #6f7c78;
 
@@ -16,7 +16,7 @@
   --action: #1d4f5c;
   --action-strong: #153c46;
   --action-wash: #dfe8e8;
-  --focus: #c27c00;
+  --focus: #a85f00;
   --focus-on-ink: #ffc24a;
   --disabled: #dde3e1;
   --disabled-ink: #5b6764;
@@ -51,4 +51,7 @@
 .tone-grey {
   --tone: var(--grey);
   --wash: var(--grey-wash);
+}
+[class*='tone-'] {
+  --badge: color-mix(in oklab, var(--tone) 18%, var(--wash));
 }

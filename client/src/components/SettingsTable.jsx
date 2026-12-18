@@ -1,11 +1,12 @@
 import { api } from '../api/client.js';
 import { useSubmit } from '../hooks/useLoad.js';
+import { DOTS } from '../utils/maskEnv.js';
 import { Empty, ErrorBox } from './States.jsx';
 
 function stateIn(env, name) {
   const key = env.keys.find((item) => item.name === name);
   if (!key) return { text: 'Missing', className: 'cell-missing' };
-  return key.isBlank ? { text: 'Blank', className: 'cell-missing' } : { text: 'Set', className: '' };
+  return key.isBlank ? { text: 'Blank', className: 'cell-missing' } : { text: 'Set', className: '', dots: true };
 }
 
 /** Every setting, whether it is required, and its state in each environment. */
@@ -49,10 +50,11 @@ export function SettingsTable({ project, onChanged }) {
                   />
                 </td>
                 {project.environments.map((env) => {
-                  const { text, className } = stateIn(env, name);
+                  const { text, className, dots } = stateIn(env, name);
                   return (
                     <td key={env.id} className={className}>
-                      {text}
+                      {dots && <span aria-hidden="true">{DOTS} </span>}
+                      <span className={dots && 'sr-only'}>{text}</span>
                     </td>
                   );
                 })}

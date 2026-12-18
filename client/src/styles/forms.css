@@ -124,12 +124,53 @@ summary {
   color: var(--green);
 }
 
-/* Numbered steps */
+/* The two steps: where you are, then each step below it */
+.stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+.stepper li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.stepper li[aria-current] {
+  font-weight: 700;
+}
+.stepper li + li::before {
+  content: '→' / '';
+  color: var(--ink-soft);
+}
+.step-number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1px solid var(--field-line);
+  border-radius: 50%;
+}
+[aria-current] > .step-number {
+  color: var(--on-ink);
+  background: var(--action);
+  border-color: var(--action);
+}
+.step-number.tone-green {
+  color: var(--on-ink);
+  background: var(--green);
+  border-color: var(--green);
+}
 .steps {
   display: grid;
   gap: 2.5rem;
-  padding: 0;
-  list-style: none;
 }
 .step {
   display: grid;
@@ -141,22 +182,9 @@ summary {
 }
 .step-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.7rem;
-}
-.step-number {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  font-weight: 700;
-  color: var(--on-ink);
-  background: var(--action);
-  border-radius: 50%;
-}
-.step-number.tone-green {
-  background: var(--green);
 }
 
 /* Run check stays in reach while the form is on screen */

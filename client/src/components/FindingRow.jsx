@@ -17,7 +17,7 @@ const ICONS = {
 
 function SeverityTag({ severity }) {
   return (
-    <span className={`tag severity severity-${severity}`}>
+    <span className={`tag severity severity-${severity}${severity === 'critical' ? ' tag-strong' : ''}`}>
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <path d={ICONS[severity]} fill="currentColor" fillRule="evenodd" />
       </svg>
@@ -57,7 +57,7 @@ function ExpectedButton({ checkId, finding, onDone }) {
 
 function FindingActions({ checkId, finding, onDone }) {
   const [open, setOpen] = useState(false);
-  if (finding.severity === 'critical') return <p className="hint">Critical problems can never be overridden.</p>;
+  if (finding.severity === 'critical') return null;
   if (finding.severity !== 'high') return <ExpectedButton checkId={checkId} finding={finding} onDone={onDone} />;
   if (finding.covered) return null;
   if (open) {
@@ -91,6 +91,7 @@ export function FindingRow({ finding, checkId, canChange, onChanged }) {
         <h3 ref={heading} tabIndex={-1}>
           {findingLabel(finding.type)}
         </h3>
+        {finding.severity === 'critical' && <span className="tag">Fix required</span>}
         {finding.covered && <span className="tag tone-amber">Covered by debt</span>}
         {finding.expected && <span className="tag tone-grey">Expected</span>}
       </div>
@@ -98,6 +99,7 @@ export function FindingRow({ finding, checkId, canChange, onChanged }) {
         <Where finding={finding} />
       </p>
       <p>{finding.fix}</p>
+      {finding.severity === 'critical' && <p className="hint">A critical problem can never be overridden.</p>}
       {canChange && <FindingActions checkId={checkId} finding={finding} onDone={done} />}
     </li>
   );

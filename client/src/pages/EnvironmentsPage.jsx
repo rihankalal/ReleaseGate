@@ -24,7 +24,7 @@ export function EnvironmentsPage() {
       <div className="stack">
         <section className="block">
           <h2>Settings</h2>
-          <p className="hint">A required setting that is missing or blank where you release blocks the release.</p>
+          <p className="hint">A required setting that is missing or blank where you release blocks the release. Dots mean a value is set. The value itself was never sent or saved.</p>
           <SettingsTable project={project} onChanged={reload} />
         </section>
         <section className="panel">

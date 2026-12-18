@@ -1,20 +1,37 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../api/client.js';
 import { useFieldErrors } from '../hooks/useFieldErrors.js';
 import { useSubmit } from '../hooks/useLoad.js';
 import { addFiles, readRemovedFiles } from '../utils/checkFiles.js';
 import { count } from '../utils/labels.js';
-import { FilePicker, NO_PASTE } from './FilePicker.jsx';
+import { CODE_FILES_ID, FilePicker, NO_PASTE } from './FilePicker.jsx';
 import { ErrorBox, Field, RequiredHint } from './States.jsx';
 
+export const ENVIRONMENTS_NEEDED = 2;
+
+/** Where "Add code files" goes: the same two environments, ready for files. */
+export const addCodePath = ({ projectId, sourceEnvId, targetEnvId }) =>
+  `/projects/${projectId}?from=${sourceEnvId}&to=${targetEnvId}#${CODE_FILES_ID}`;
+
+/** Coming from "Add code files", go straight to the file area. */
+function useStartAtFiles() {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash !== `#${CODE_FILES_ID}`) return;
+    const area = document.getElementById(CODE_FILES_ID);
+    area.scrollIntoView({ block: 'center' });
+    area.querySelector('input').focus({ preventScroll: true });
+  }, [hash]);
+}
+
 function EnvironmentSelect({ label, hint, environments, value, error, onChange, onBlur }) {
-  const none = environments.length === 0;
+  const locked = environments.length < ENVIRONMENTS_NEEDED;
   return (
     <Field label={label} hint={hint} error={error} required>
       {(props) => (
-        <select {...props} value={value} disabled={none} onBlur={onBlur} onChange={(e) => onChange(e.target.value)}>
-          <option value="">{none ? 'Save an environment first' : 'Choose…'}</option>
+        <select {...props} value={value} disabled={locked} onBlur={onBlur} onChange={(e) => onChange(e.target.value)}>
+          <option value="">{locked ? 'Save an environment first' : 'Choose…'}</option>
           {environments.map((env) => (
             <option key={env.id} value={env.id}>
               {env.name}
@@ -52,21 +69,26 @@ function problemsWith({ sourceEnvId, targetEnvId, paste }) {
 export function CheckForm({ project, debtFiles }) {
   const navigate = useNavigate();
   const { environments } = project;
-  const [sourceEnvId, setSource] = useState('');
-  const [targetEnvId, setTarget] = useState('');
+  const [params] = useSearchParams();
+  const startWith = (id) => (environments.some((env) => env.id === id) ? id : '');
+  const [sourceEnvId, setSource] = useState(() => startWith(params.get('from')));
+  const [targetEnvId, setTarget] = useState(() => startWith(params.get('to')));
   const [files, setFiles] = useState([]);
   const [paste, setPaste] = useState(NO_PASTE);
   const [removedText, setRemovedText] = useState('');
   const { busy, error, run } = useSubmit();
   const { errorFor, leave, check } = useFieldErrors(problemsWith({ sourceEnvId, targetEnvId, paste }));
 
-  const ready = environments.length >= 2;
+  useStartAtFiles();
+
+  const missing = ENVIRONMENTS_NEEDED - environments.length;
+  const ready = missing <= 0;
   const nameOf = (id) => environments.find((env) => env.id === id)?.name;
   const codeFiles = files.length + (paste.content === '' ? 0 : 1);
   const route =
     sourceEnvId && targetEnvId ? `${nameOf(sourceEnvId)} → ${nameOf(targetEnvId)}` : 'Choose two environments';
   const code = codeFiles === 0 ? 'No code: settings only' : count(codeFiles, 'code file');
-  const summary = ready ? `${route}. ${code}.` : 'Save two environments to run a check.';
+  const summary = ready ? `${route}. ${code}.` : `Save ${missing === 1 ? '1 more environment' : `${missing} environments`} to continue`;
 
   const submit = (event) => {
     event.preventDefault();

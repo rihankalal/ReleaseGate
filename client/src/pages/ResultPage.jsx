@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api/client.js';
 import { useLoad } from '../hooks/useLoad.js';
+import { addCodePath } from '../components/CheckForm.jsx';
 import { CheckCards } from '../components/CheckCard.jsx';
 import { FindingList } from '../components/FindingRow.jsx';
 import { Empty, ErrorBox, Loading } from '../components/States.jsx';
@@ -44,13 +45,26 @@ function FileNames({ title, names }) {
   );
 }
 
+function SkippedScan({ check }) {
+  return (
+    <div className="callout tone-grey">
+      <p>
+        <strong>Your code was not scanned.</strong> Add your code files to look for leaked keys and passwords.
+      </p>
+      <Link className="button" to={addCodePath(check)}>
+        Add code files
+      </Link>
+    </div>
+  );
+}
+
 /** The findings of one check, or why there are none. */
 function Details({ id, title, kind, check, empty, rowProps, children }) {
   const findings = check.findings.filter((finding) => finding.kind === kind);
   return (
     <section className="block" id={id} aria-label={title}>
       <h2>{title}</h2>
-      {findings.length === 0 ? <Empty>{empty}</Empty> : <FindingList findings={findings} {...rowProps} />}
+      {findings.length === 0 ? empty : <FindingList findings={findings} {...rowProps} />}
       {children}
     </section>
   );
@@ -93,7 +107,7 @@ function Result({ check: loaded, project, latestId }) {
           title="Secret scan"
           kind="secret"
           check={check}
-          empty={scanned ? 'No secrets found in these files.' : 'Skipped, because no code was uploaded. Run another check with your code files.'}
+          empty={scanned ? <Empty>No secrets found in these files.</Empty> : <SkippedScan check={check} />}
           rowProps={rowProps}
         >
           <FileNames title="Files checked" names={check.filesChecked} />
@@ -104,7 +118,7 @@ function Result({ check: loaded, project, latestId }) {
           title="Env drift"
           kind="env"
           check={check}
-          empty="No missing, blank or extra settings."
+          empty={<Empty>No missing, blank or extra settings.</Empty>}
           rowProps={rowProps}
         />
         <p className="actions">

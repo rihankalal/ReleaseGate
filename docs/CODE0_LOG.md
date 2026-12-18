@@ -101,3 +101,5 @@ Fill in one entry straight after each task. Choose the best 3-5 for the README. 
 - 18 Dec 2026, UI redesign: built with another AI coding tool, not Code0. Five verdicts from one function (D34), a result for each of the three checks, Mark as expected (D35), and new first-run and Result screens.
   The reason was a real bug: a check with no code uploaded said Safe. It now says Incomplete.
   The browser run found one more: a form error pushed the button away while it was being clicked. Fixed.
+- 18 Dec 2026, UI polish: 14 changes asked for by the user, built with another AI coding tool, not Code0.
+  `.env` values now show as dots once the user leaves the box. A browser run using only the keyboard reached every control on every screen.

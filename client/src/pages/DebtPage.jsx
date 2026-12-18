@@ -3,17 +3,23 @@ import { api } from '../api/client.js';
 import { useLoad } from '../hooks/useLoad.js';
 import { Empty, ErrorBox, Loading } from '../components/States.jsx';
 import { VerdictTag } from '../components/VerdictBanner.jsx';
-import { formatDay, formatTime } from '../utils/dates.js';
+import { daysLate, formatDay, formatTime } from '../utils/dates.js';
 import { CLOSE_REASON_LABELS, count, findingLabel } from '../utils/labels.js';
+
+function DebtTag({ debt }) {
+  if (debt.status === 'closed') return <span className="tag tone-green">Closed</span>;
+  if (!debt.isOverdue) return <span className="tag tone-amber">Open</span>;
+  return <span className="tag tag-strong">Overdue, {count(daysLate(debt.dueDate), 'day')} late</span>;
+}
 
 function Debt({ debt, environments }) {
   const { files, targetEnvId, setting } = debt.location;
   const target = environments.find((env) => env.id === targetEnvId)?.name ?? 'the target';
   return (
-    <li className={`finding tone-${debt.status === 'closed' ? 'green' : debt.isOverdue ? 'red' : 'amber'}`}>
+    <li className={debt.isOverdue ? 'finding overdue tone-red' : 'finding'}>
       <div className="finding-head">
         <h3>{findingLabel(debt.findingType)}</h3>
-        {debt.isOverdue && <span className="tag">Overdue</span>}
+        <DebtTag debt={debt} />
       </div>
       <p>
         {files ? <code>{files.map(({ file, line }) => `${file}:${line}`).join(', ')}</code> : <><code>{setting}</code> in {target}</>}
@@ -21,9 +27,10 @@ function Debt({ debt, environments }) {
       <p>
         {debt.owner}: {debt.reason}
       </p>
-      <p className="hint">
+      {debt.isOverdue && <p>Every release is blocked until this is fixed.</p>}
+      <p className={debt.isOverdue ? 'due-late' : 'hint'}>
         {debt.status === 'open'
-          ? `Fix by ${formatDay(debt.dueDate)}`
+          ? `${debt.isOverdue ? 'Was due' : 'Fix by'} ${formatDay(debt.dueDate)}`
           : `${CLOSE_REASON_LABELS[debt.closeReason] ?? 'Closed'}, ${formatTime(debt.closedAt)}`}
       </p>
     </li>

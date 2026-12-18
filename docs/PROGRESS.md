@@ -182,6 +182,15 @@ The user is short on time.
 - **Known small gaps, left as they are:** files dropped while earlier ones are still being read are ignored (the count shows what was added), and a failed reload after saving an environment on the Project page loses what was typed in the check form.
 - **Not tested:** a real screen reader, browsers other than Chrome, and many users at once.
 
+### UI polish (18 Dec 2026)
+
+- **Asked for by the user (14 points), built with another AI coding tool.** Not a Code0 activity.
+- **Result page:** a larger barrier on a round badge, a stronger Incomplete banner, an "Add code files" button when the scan was skipped, pills instead of thick coloured edges, and "Fix required" on Critical problems.
+- **First run:** a welcome line and stepper, the drop area before the paste box, dots in place of `.env` values, and step 2 locked until two environments exist.
+- **Debt page:** overdue debt looks like Blocked and says how many days late it is.
+- **Phone (390 px):** cards stack and buttons are full width.
+- **Evidence:** 335 server and 89 client tests, and the browser run in `TEST_PLAN.md` section 7.
+
 ## Open questions
 
 None.

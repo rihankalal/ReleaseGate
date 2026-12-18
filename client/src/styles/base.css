@@ -41,7 +41,8 @@ a {
   color: var(--action);
   text-underline-offset: 0.2em;
 }
-:focus-visible {
+:focus-visible,
+input[type='date']:focus-within {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
@@ -204,6 +205,25 @@ button:disabled {
   gap: 0.75rem;
 }
 
+/* On a phone, buttons are full width. The small × on a file chip is not. */
+@media (max-width: 32rem) {
+  :root {
+    scroll-padding-bottom: 9rem; /* the sticky bar is taller here */
+  }
+  button,
+  .button {
+    width: 100%;
+  }
+  .chips button {
+    width: auto;
+  }
+  th,
+  td {
+    padding-right: 0.5rem !important;
+    font-size: 0.9rem;
+  }
+}
+
 /* Lists, chips, tags and messages */
 .list,
 .chips {
@@ -268,11 +288,18 @@ button:disabled {
   font-weight: 600;
   color: var(--tone, var(--ink));
   background: var(--wash, var(--disabled));
-  border-radius: 4px;
+  border-radius: 999px;
+}
+.tag-strong {
+  color: var(--on-ink);
+  background: var(--tone);
 }
 .state {
   padding: 0.75rem 0;
   color: var(--ink-soft);
+}
+.block > .state {
+  padding: 0; /* the block already spaces its children */
 }
 .note {
   padding: 0.75rem 1rem;
