@@ -38,11 +38,13 @@ There are three layers, and each has one job:
 - Secret: `{ _id, kind: "secret", type, severity, file, line, masked, fingerprint, fix, covered }`
 - Env: `{ _id, kind: "env", type, severity, setting, fingerprint, fix, covered }`
 
-`fix` is fixed advice text looked up from the type. `covered` means open debt matches this finding's fingerprint. Neither holds user data (D27).
+`fix` is fixed advice text looked up from the type. `covered` means open debt matches this finding's fingerprint and the finding is not Critical. Neither holds user data (D27). The finding sub-schema uses `strict: 'throw'`, so an unexpected field (such as a raw value) fails the save instead of being dropped quietly.
 
 **Debt `location`**
 
-- Secret: `{ files: [{ file, line }] }`, **every file** where the secret was found in the check that was overridden (D22).
+An explicit sub-schema with `strict: 'throw'`, not `Mixed`. A validator requires exactly one of the two shapes:
+
+- Secret: `{ files: [{ file, line }] }`, **every file** where the secret was found in the check that was overridden (D22). The list is not empty.
 - Env: `{ targetEnvId, setting }`.
 
 **Overdue is never stored.** It is `status = open` and `dueDate < today`. Both are `YYYY-MM-DD` strings, so a plain string comparison is correct.
@@ -86,15 +88,27 @@ Checked in order:
 2. Otherwise, any open debt → **Released with debt**.
 3. Otherwise → **Safe**.
 
-`blockingReasons` is a list such as "AWS key in app.js line 4" or "Overdue debt: DB_URL (due 2026-12-19)", so the Result screen can show why without working it out again.
+`blockingReasons` is a list so the Result screen can show why without working it out again. Values are `blocked`, `released_with_debt` and `safe`. The reasons are:
+
+- A secret: "AWS access key ID in app.js line 4".
+- An env problem: "DB_URL is missing or blank in the target".
+- Overdue debt, oldest due date first: "Overdue debt: DB_URL (due 2026-12-19)", or for a secret "Overdue debt: AWS access key ID in app.js and 1 more (due 2026-12-19)".
+
+### `markCovered(findings, openDebts)`
+
+Returns new finding objects with `covered = true` when an open debt has the same fingerprint **and the finding is not Critical**. Critical can never be overridden (AC-31), so it is never covered and always blocks, even if a debt with its fingerprint somehow exists.
 
 ### `isDueDateAllowed(dueDate, today)`
 
 True when `today ≤ dueDate ≤ today + 3 days` (D6).
 
-### `today()`
+### `todayIST()` (`services/clock.js`)
 
-The only place the server reads the clock. It returns today's date in IST (`Asia/Kolkata`) as `YYYY-MM-DD`. Controllers call it and pass the result to the pure services (D24).
+The only place the server reads the clock. It returns today's date in IST (`Asia/Kolkata`) as `YYYY-MM-DD`, using `Intl.DateTimeFormat('en-CA')`. Controllers call it and pass the result to the pure services (D24).
+
+### Fingerprint key
+
+`createApp({ fingerprintKey })` throws if the key is missing or blank, and keeps it in `app.locals`. `server.js` passes `FINGERPRINT_KEY` from the server settings. The check controller hands it to `secretScan`. Tests use one fixed, fake key through `testApp()`.
 
 ## 4. Data flows
 
@@ -132,8 +146,8 @@ flowchart TD
 ```
 
 1. **Validate.**
-   - Both environments exist, belong to this project and are different (D15).
-   - At most 20 files, at most 200 KB each, at most 1 MB for the whole request (D10). File names are not repeated.
+   - Both environments exist, belong to this project and are different, comparing ids case-insensitively (D15, D30).
+   - **20 files, 200 KB each, 1 MB total per check** (D10). 200 KB counts UTF-8 bytes. File names are 1–200 characters, case-sensitive and not repeated.
    - `removedFiles` needs at least one submitted file and cannot share a name with a submitted file (D14).
    - Any failure returns an error, and nothing else happens.
 2. **Load** the project, all its environments and its open debts.
@@ -148,7 +162,9 @@ flowchart TD
    | Env | Same target environment, the setting is optional, and it is in **no** environment, not even blank (D21) | `setting_removed` |
 
    Otherwise the debt stays open. A file left out of the check keeps its debt open (AC-40, AC-68).
-5. **Cover.** Each finding whose fingerprint matches a debt that is **still open** gets `covered = true`.
+
+   **Built in item 5.** In item 4 debt is read-only: every open debt stays open, and step 7b writes nothing.
+5. **Cover.** Each finding whose fingerprint matches a debt that is **still open** gets `covered = true`, except Critical, which is never covered (`markCovered`).
 6. **Score and verdict**, from the findings and the debts still open. Overdue debt closed in step 4 no longer blocks (AC-44).
 7. **Write.** Save the check first, then mark the closed debts with `closedAt` and `closeReason`.
 8. **Respond** 201 with the saved check.
@@ -185,7 +201,7 @@ One error class carries `status`, `message` and `field`. One error middleware tu
 | Bad input, invalid id, rule refusals | 400 |
 | Unknown id, unknown route | 404 |
 | Duplicate project name; override on an old check; problem already has open debt | 409 |
-| Request over 1 MB | 413 |
+| Request over 1 MB (limits: 20 files, 200 KB each, 1 MB total per check) | 413 |
 | Database unavailable | 503 |
 | Anything unexpected | 500, "Something went wrong", no stack trace |
 
@@ -209,16 +225,16 @@ One error class carries `status`, `message` and `field`. One error middleware tu
 
 ## 7. Database and tests
 
-- **MongoDB runs in Docker (D25):** one container, two databases.
+- **MongoDB runs in Docker (D25):** one container.
   - `releasegate_dev`, used by `npm run dev` through `MONGODB_URI`.
-  - `releasegate_test`, used by the tests through `MONGODB_URI_TEST`.
+  - Test databases (D31): `tests/globalSetup.js` turns the base name in `MONGODB_URI_TEST` (`releasegate_test`) into a run-only `releasegate_<12 hex>_test`, hands it to the test files with Vitest `provide`/`inject`, and drops it when the run ends. The `_test` guard is checked before connecting and before dropping. A run killed hard can leave an empty one behind, which is safe to drop by hand.
 - There is no Atlas and no `mongodb-memory-server`.
 - **Ports** (set in Phase 3):
   - MongoDB is on host port **27018**, mapped to 27017 inside the container and bound to `127.0.0.1`, because 27017 is used by another MongoDB on the development machine.
   - The server is on **4000**.
   - The client dev server is on **5180** with `strictPort`. 5173 is used by another project, and without `strictPort` Vite quietly moves to another port.
 - `app.js` builds the Express app. `server.js` connects and listens. Supertest uses `app.js` directly.
-- The API tests clear `releasegate_test` before each test (AC-57).
+- The API tests clear the run's own test database before each test (AC-57, D31).
 - **Controlled date (D24):**
   - Pure services get `today` as an argument.
   - API tests fake **only** `Date`: `vi.useFakeTimers({ toFake: ['Date'] })`.

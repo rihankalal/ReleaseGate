@@ -1,10 +1,10 @@
-import { beforeAll, beforeEach, afterAll } from 'vitest';
+import { beforeAll, beforeEach, afterAll, inject } from 'vitest';
 import mongoose from 'mongoose';
 import { connectDb, disconnectDb } from '../src/db.js';
 import { TEST_FINGERPRINT_KEY } from './helpers.js';
 
-const DEFAULT_TEST_URI = 'mongodb://127.0.0.1:27018/releasegate_test';
-const TEST_URI = process.env.MONGODB_URI_TEST ?? DEFAULT_TEST_URI;
+// This run's own database, releasegate_<id>_test, made by globalSetup.js (D31).
+const TEST_URI = inject('testDbUri');
 
 // Safety: tests clear their database, so never run them against anything but a *_test database.
 const dbName = new URL(TEST_URI).pathname.replace(/^\//, '');

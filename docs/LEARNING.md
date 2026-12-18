@@ -63,7 +63,7 @@ When a team ships with a known High problem, the app records it as debt with an 
   - `GET /api/health` says whether the database is connected: 200 if yes, 503 if no.
 - **Web page (Vite and React):** runs on port 5180. Vite's dev server forwards any `/api` request to port 4000, so the browser only ever talks to one address and no CORS setup is needed. `strictPort` makes Vite stop with an error if 5180 is taken, instead of quietly picking another port.
 - **Tests:**
-  - They use a separate database, `releasegate_test`, and refuse to run against any database whose name doesn't end in `_test`.
+  - They use a separate database, `releasegate_test`, and refuse to run against any database whose name doesn't end in `_test`. (Since item 4, each run gets its own `releasegate_<id>_test`; see D31.)
   - `app.js` builds the app without starting it, so Supertest can send requests to it directly.
 
 **Interview questions**

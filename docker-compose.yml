@@ -1,5 +1,6 @@
 # MongoDB for ReleaseGate (D25).
-# One container holds both databases: releasegate_dev and releasegate_test.
+# One container holds releasegate_dev and the test databases. Each test run creates its own
+# releasegate_<random id>_test and drops it when the run ends (D31).
 # MongoDB creates each database on its first write, so no init script is needed.
 services:
   mongo:
