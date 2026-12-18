@@ -89,6 +89,17 @@ The user is short on time.
 - **Evidence:** `npm test --prefix server`: 3 files, 43 of 43 tests passed. This covers AC-1–5, AC-48, AC-49, AC-51, AC-60, the 413 part of AC-50 and the automated half of AC-52.
 - **Not checked by Code0:** trying the routes by hand against the dev server (user).
 
+### Phase 4, item 2: `secretScan` and its tests (18 Dec 2026)
+
+- **D28 recorded** in `SPEC.md` (new "Decisions from Phase 4" table): a private key's preview is `****`. AC-18 in `TEST_PLAN.md` points to it.
+- **Built:**
+  - `services/severity.js` (shared severity names and order)
+  - `services/secretPatterns.js` (one table of 8 patterns with named limits: 20 characters, entropy 4.0, 2 character classes)
+  - `services/secretScan.js`, a pure function: D18 overlap removal, line numbers, HMAC fingerprints, masks
+- **Fix found by the tests:** `${process.env.X}` inside a template literal was flagged as a random string. The random rule now skips `${`.
+- **Evidence:** `npm test --prefix server`: 4 files, 97 of 97 tests passed (54 for `secretScan`). This covers AC-12–19 and AC-64 on the unit side, plus a 200 KB worst-case speed test.
+- **Still to do in item 4:** the API half of AC-18 (no full secret in the response or the database) and passing `FINGERPRINT_KEY` from the config into the check route.
+
 ## Open questions
 
 None.
@@ -101,4 +112,4 @@ None yet.
 
 **User checks by hand (item 1):** run `npm run dev --prefix server`, then try `POST /api/projects` with a new name and again with the same name in different case (expect 201, then 409).
 
-Then Phase 4, item 2: `secretScan` and its tests (already in the approved plan).
+Then Phase 4, item 3: `parseEnv`, environment routes, `envDrift` and tests. Show the plan and wait for "approved".
