@@ -178,6 +178,9 @@ The user is short on time.
 - **New:** results for each of the three checks, and Mark as expected (D35), with one new route.
 - **Screens:** top bar, Environments page, two first-run steps, drag and drop with limits, `.env` preview, errors next to fields, Run check bar, three cards on the Result page.
 - **Evidence:** `TEST_PLAN.md` section 7. Before and after screenshots are in `docs/screenshots/`.
+- **Repeated after the redesign:** a fresh clone from GitHub, following the README (install, 335 server and 85 client tests, build, seed, start) passed, again with MongoDB already running. The database-stopped check (AC-52) passed too.
+- **Known small gaps, left as they are:** files dropped while earlier ones are still being read are ignored (the count shows what was added), and a failed reload after saving an environment on the Project page loses what was typed in the check form.
+- **Not tested:** a real screen reader, browsers other than Chrome, and many users at once.
 
 ## Open questions
 
