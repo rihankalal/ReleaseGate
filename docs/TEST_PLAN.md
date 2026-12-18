@@ -17,7 +17,7 @@ ReleaseGate checks a release before it goes live. It scans pasted or uploaded co
 - **Manual:** a person follows the steps and records what they see.
 - `D1`–`D33` refer to decisions in `SPEC.md` → "Clarifications, risks and edge cases". The design is in `DESIGN.md`.
 - IDs never change once written. Criteria added later get the next free number and sit in their topic's table, so numbers are not always in order.
-- Status starts empty. In Phase 5 each criterion gets **Pass** or **Fail** and a pointer to its evidence.
+- Status starts empty. In Phase 5 each criterion gets **Pass** or **Fail** and a pointer to its evidence. A name in `code` is a test file in `server/tests` or `client/src`. "Browser run" is explained in section 7.
 
 ## 3. Acceptance criteria
 
@@ -25,60 +25,60 @@ ReleaseGate checks a release before it goes live. It scans pasted or uploaded co
 
 | ID | Criterion | How checked | Status |
 |---|---|---|---|
-| AC-1 | `POST /api/projects` with a valid name creates a project and returns 201 with its id, name and empty settings. | Auto (API) | |
-| AC-2 | A missing, empty or whitespace-only name returns 400 with `field: "name"`. | Auto (API) | |
-| AC-3 | `GET /api/projects` lists projects. With none, it returns an empty list, not an error. | Auto (API) | |
-| AC-4 | `GET /api/projects/:id` returns the project, its settings and its environments. Environments contain only setting names and `isBlank`. | Auto (API) | |
-| AC-5 | `PUT /api/projects/:id/settings` marks settings required or optional. An unknown setting name returns 400. | Auto (API) | |
-| AC-60 | A project name that matches an existing one, ignoring case and extra spaces, returns 409 (D13). | Auto (API) | |
+| AC-1 | `POST /api/projects` with a valid name creates a project and returns 201 with its id, name and empty settings. | Auto (API) | Pass: `projects` |
+| AC-2 | A missing, empty or whitespace-only name returns 400 with `field: "name"`. | Auto (API) | Pass: `projects` |
+| AC-3 | `GET /api/projects` lists projects. With none, it returns an empty list, not an error. | Auto (API) | Pass: `projects` |
+| AC-4 | `GET /api/projects/:id` returns the project, its settings and its environments. Environments contain only setting names and `isBlank`. | Auto (API) | Pass: `projects` |
+| AC-5 | `PUT /api/projects/:id/settings` marks settings required or optional. An unknown setting name returns 400. | Auto (API) | Pass: `projects` |
+| AC-60 | A project name that matches an existing one, ignoring case and extra spaces, returns 409 (D13). | Auto (API) | Pass: `projects` |
 
 ### Environments and `parseEnv`
 
 | ID | Criterion | How checked | Status |
 |---|---|---|---|
-| AC-6 | `parseEnv` handles comments, blank lines, single and double quotes, and values containing `=`. It returns only `{ name, isBlank }` for each setting. | Auto (unit) | |
-| AC-7 | `parseEnv` reports malformed lines (no `=`, invalid name) and does not include them. | Auto (unit) | |
-| AC-8 | `PUT /api/projects/:id/environments/:name` creates an environment. A second call with the same name replaces it and does not create a duplicate. Names are case-insensitive: `production` replaces `Production`, with the same id (D30). | Auto (API) | |
-| AC-9 | The server rejects an environment key with any field other than `name` and `isBlank` (for example `value`) with 400. The error response does not contain the value, and nothing is saved. | Auto (API) | |
-| AC-10 | A setting name seen for the first time is added to the project's settings as required (D5). | Auto (API) | |
-| AC-11 | When a user pastes a `.env`, the request sent by the browser contains no values. | Manual (browser network tab) | |
+| AC-6 | `parseEnv` handles comments, blank lines, single and double quotes, and values containing `=`. It returns only `{ name, isBlank }` for each setting. | Auto (unit) | Pass: `parseEnv` |
+| AC-7 | `parseEnv` reports malformed lines (no `=`, invalid name) and does not include them. | Auto (unit) | Pass: `parseEnv` |
+| AC-8 | `PUT /api/projects/:id/environments/:name` creates an environment. A second call with the same name replaces it and does not create a duplicate. Names are case-insensitive: `production` replaces `Production`, with the same id (D30). | Auto (API) | Pass: `environments` |
+| AC-9 | The server rejects an environment key with any field other than `name` and `isBlank` (for example `value`) with 400. The error response does not contain the value, and nothing is saved. | Auto (API) | Pass: `environments` |
+| AC-10 | A setting name seen for the first time is added to the project's settings as required (D5). | Auto (API) | Pass: `environments` |
+| AC-11 | When a user pastes a `.env`, the request sent by the browser contains no values. | Manual (browser network tab) | Pass: browser run (every request body read) |
 
 ### Secret scan
 
 | ID | Criterion | How checked | Status |
 |---|---|---|---|
-| AC-12 | Each Critical pattern finds a fake secret: AWS access key ID, private key block, GitHub token, Stripe live secret key, Slack token (D7). | Auto (unit) | |
-| AC-13 | A Google API key and a hardcoded password are found as High (D7). | Auto (unit) | |
-| AC-14 | The password rule ignores empty values, references such as `process.env.DB_PASSWORD`, and the placeholders `changeme`, `your-password`, `password-here`, `example`, `xxx` and any value wrapped in `< >` (D8, D16). A placeholder must match the whole value, ignoring case: `example` and `EXAMPLE` are ignored, but `myexample99` is still reported (D20). | Auto (unit) | |
-| AC-15 | A random-looking string is found as Medium. | Auto (unit) | |
-| AC-16 | Normal code with no secrets produces no findings. | Auto (unit) | |
-| AC-17 | Each finding reports the correct file name and line number. A private key block is reported on its `BEGIN` line. | Auto (unit) | |
-| AC-18 | Each finding has a masked preview and a fix. A known key shows its first 4 characters then `****`; a password or random-looking string shows only `****` (D17). A private key shows only `****` (D28). The full secret never appears in the API response or the database. | Auto (unit + API) + Manual (database inspection) | |
-| AC-19 | The same secret in two files gives the same fingerprint. | Auto (unit) | |
-| AC-64 | One piece of text gives only one finding, at its highest severity. `password = "<fake AWS key>"` gives one Critical finding, not a Critical, a High and a Medium, and the score counts it once (D18). | Auto (unit) | |
+| AC-12 | Each Critical pattern finds a fake secret: AWS access key ID, private key block, GitHub token, Stripe live secret key, Slack token (D7). | Auto (unit) | Pass: `secretScan` |
+| AC-13 | A Google API key and a hardcoded password are found as High (D7). | Auto (unit) | Pass: `secretScan` |
+| AC-14 | The password rule ignores empty values, references such as `process.env.DB_PASSWORD`, and the placeholders `changeme`, `your-password`, `password-here`, `example`, `xxx` and any value wrapped in `< >` (D8, D16). A placeholder must match the whole value, ignoring case: `example` and `EXAMPLE` are ignored, but `myexample99` is still reported (D20). | Auto (unit) | Pass: `secretScan` |
+| AC-15 | A random-looking string is found as Medium. | Auto (unit) | Pass: `secretScan` |
+| AC-16 | Normal code with no secrets produces no findings. | Auto (unit) | Pass: `secretScan` |
+| AC-17 | Each finding reports the correct file name and line number. A private key block is reported on its `BEGIN` line. | Auto (unit) | Pass: `secretScan` |
+| AC-18 | Each finding has a masked preview and a fix. A known key shows its first 4 characters then `****`; a password or random-looking string shows only `****` (D17). A private key shows only `****` (D28). The full secret never appears in the API response or the database. | Auto (unit + API) + Manual (database inspection) | Pass: `checks`, `secretScan` (raw database read) |
+| AC-19 | The same secret in two files gives the same fingerprint. | Auto (unit) | Pass: `secretScan` |
+| AC-64 | One piece of text gives only one finding, at its highest severity. `password = "<fake AWS key>"` gives one Critical finding, not a Critical, a High and a Medium, and the score counts it once (D18). | Auto (unit) | Pass: `secretScan` |
 
 ### Env drift
 
 | ID | Criterion | How checked | Status |
 |---|---|---|---|
-| AC-20 | A setting marked required in the project that is missing from the target, or blank in it, gives one High finding of type `missing_or_blank` (D1, D23). | Auto (unit) | |
-| AC-69 | A setting marked required in the project that is in neither the source nor the target still gives a High `missing_or_blank` finding (D23). | Auto (unit) | |
-| AC-21 | An optional setting in the source that is missing from the target gives a Low `optional_missing` finding. A setting in the target that is not in the source gives a Low `extra_in_target` finding (D23). Each setting gives at most one finding, at its highest severity (D29). | Auto (unit) | |
-| AC-22 | The env fingerprint is the same for the same project, target environment, type and setting name, and different if any of these changes. | Auto (unit) | |
+| AC-20 | A setting marked required in the project that is missing from the target, or blank in it, gives one High finding of type `missing_or_blank` (D1, D23). | Auto (unit) | Pass: `envDrift` |
+| AC-69 | A setting marked required in the project that is in neither the source nor the target still gives a High `missing_or_blank` finding (D23). | Auto (unit) | Pass: `envDrift` |
+| AC-21 | An optional setting in the source that is missing from the target gives a Low `optional_missing` finding. A setting in the target that is not in the source gives a Low `extra_in_target` finding (D23). Each setting gives at most one finding, at its highest severity (D29). | Auto (unit) | Pass: `envDrift` |
+| AC-22 | The env fingerprint is the same for the same project, target environment, type and setting name, and different if any of these changes. | Auto (unit) | Pass: `envDrift` |
 
 ### Check, score and verdict
 
 | ID | Criterion | How checked | Status |
 |---|---|---|---|
-| AC-23 | The score is the total points (40 / 25 / 10 / 3), capped at 100. | Auto (unit) | |
-| AC-24 | A Critical or High finding with no open debt covering it gives **Blocked**. | Auto (unit) | |
-| AC-25 | Missing and blank required settings block the release. | Auto (API) | |
-| AC-26 | Not blocked, but the project has open debt, gives **Released with debt**. | Auto (unit) | |
-| AC-27 | No blocking findings and no open debt gives **Safe**. | Auto (unit) | |
-| AC-28 | `POST /api/projects/:id/checks` saves the check with files checked, files removed, findings, score and verdict. It stores no raw code. | Auto (API) + Manual (database inspection) | |
-| AC-29 | `GET /api/projects/:id/checks` returns history, newest first. `GET /api/checks/:id` returns one check (D9). | Auto (API) | |
-| AC-30 | Raw code and `.env` values never appear in server logs. | Manual (read logs during the main workflow) | |
-| AC-63 | A check without a source or target environment returns 400. A check whose source and target are the same environment returns 400 (D15), including the same id in different letter case (D30). | Auto (API) | |
+| AC-23 | The score is the total points (40 / 25 / 10 / 3), capped at 100. | Auto (unit) | Pass: `verdict` |
+| AC-24 | A Critical or High finding with no open debt covering it gives **Blocked**. | Auto (unit) | Pass: `verdict` |
+| AC-25 | Missing and blank required settings block the release. | Auto (API) | Pass: `checks` |
+| AC-26 | Not blocked, but the project has open debt, gives **Released with debt**. | Auto (unit) | Pass: `verdict` |
+| AC-27 | No blocking findings and no open debt gives **Safe**. | Auto (unit) | Pass: `verdict`, `checks` |
+| AC-28 | `POST /api/projects/:id/checks` saves the check with files checked, files removed, findings, score and verdict. It stores no raw code. | Auto (API) + Manual (database inspection) | Pass: `checks` (raw database read) |
+| AC-29 | `GET /api/projects/:id/checks` returns history, newest first. `GET /api/checks/:id` returns one check (D9). | Auto (API) | Pass: `checkHistory` |
+| AC-30 | Raw code and `.env` values never appear in server logs. | Manual (read logs during the main workflow) | Pass: browser run (server log read) |
+| AC-63 | A check without a source or target environment returns 400. A check whose source and target are the same environment returns 400 (D15), including the same id in different letter case (D30). | Auto (API) | Pass: `checks` |
 
 ### Overrides and release debt
 
@@ -86,69 +86,69 @@ All date tests use a controlled "today", never real waiting.
 
 | ID | Criterion | How checked | Status |
 |---|---|---|---|
-| AC-31 | Overriding a Critical finding is refused with a clear message. No debt is created. | Auto (API) | |
-| AC-32 | Overriding a Medium or Low finding is refused (D11). | Auto (API) | |
-| AC-33 | An override needs an owner, a reason and a due date. Each missing field returns 400 with that field named. | Auto (API) | |
-| AC-34 | A due date before today, or more than 3 days after today (IST), is rejected. Today and today + 3 are accepted (D6). | Auto (unit + API) | |
-| AC-35 | Only a finding on the project's latest check can be overridden. A finding on an older check returns 409 (D11, D26). | Auto (API) | |
-| AC-36 | A problem with open debt cannot be overridden again. It returns 409 (D26). | Auto (API) | |
-| AC-37 | A valid override creates debt, works out the same check's verdict again and returns it (D2). | Auto (API) | |
-| AC-38 | In a later check, open debt with a matching fingerprint covers the finding, so it does not block (D2). A Critical finding is never covered: with a matching open debt it still gives Blocked. | Auto (API) | |
-| AC-39 | Secret debt closes (`fixed`) when every file where the secret was found is in the new check and the secret is not found in any submitted file (D22). | Auto (API) | |
-| AC-40 | Secret debt does **not** close when its original file was left out of the check. | Auto (API) | |
-| AC-68 | A secret found in two files gets one debt listing both files. In a later check where only one file is fixed and only that file is submitted, the debt stays open (D22). | Auto (API) | |
-| AC-41 | Secret debt closes (`file_removed`) when each of its files is either submitted or in `removedFiles`, at least one is in `removedFiles`, at least one file is submitted, and the secret is not found in any submitted file (D4, D22). | Auto (API) | |
-| AC-61 | A check with `removedFiles` but no submitted files returns 400, and no debt closes (D14). | Auto (API) | |
-| AC-62 | A check where a file name is in both the submitted files and `removedFiles` returns 400, and no debt closes (D14). | Auto (API) | |
-| AC-42 | Env debt closes when the same target environment is compared and the setting is present and filled. It stays open for a different target environment, or if the setting is still blank (D1). | Auto (API) | |
-| AC-65 | Marking a setting as optional does not close its open debt. The debt closes only when the same target environment is compared and the setting is present and filled in, or by AC-66 (D19). | Auto (API) | |
-| AC-66 | Env debt closes with reason `setting_removed` during the next check against the same target environment, when the setting is marked optional and is not in any of the project's environments (D21). | Auto (API) | |
-| AC-67 | Env debt stays open when the setting is marked optional but is still in any of the project's environments, including as a blank value (D21). | Auto (API) | |
-| AC-43 | Overdue debt blocks a new release, even if that release has no new problems. | Auto (API) | |
-| AC-44 | A check that fixes overdue debt closes it first and is not blocked by it. | Auto (API) | |
-| AC-45 | A problem that was fixed and returns is a new problem and can be overridden again. | Auto (API) | |
-| AC-46 | `GET /api/projects/:id/debts` lists open, overdue and closed debt, with closing date and reason (`fixed`, `file_removed` or `setting_removed`). | Auto (API) | |
-| AC-47 | The seed script creates a demo project with overdue debt, and running it twice does not create duplicates. | Auto (API) + Manual (run the script) | |
-| AC-70 | If the server fails while closing debt or before the final verdict is saved, the check is left **Blocked** with "Check did not finish. Run it again.". Running it again gives the correct verdict (D32). If it fails after an override's debt is saved, the check stays **Blocked**. | Auto (API) | |
-| AC-71 | When a later check finds an open debt's secret in a new file, that file is added to the debt, and the debt does not close until the new file is also covered (D33). | Auto (API) | |
+| AC-31 | Overriding a Critical finding is refused with a clear message. No debt is created. | Auto (API) | Pass: `overrides` |
+| AC-32 | Overriding a Medium or Low finding is refused (D11). | Auto (API) | Pass: `overrides` |
+| AC-33 | An override needs an owner, a reason and a due date. Each missing field returns 400 with that field named. | Auto (API) | Pass: `overrides` |
+| AC-34 | A due date before today, or more than 3 days after today (IST), is rejected. Today and today + 3 are accepted (D6). | Auto (unit + API) | Pass: `debtRules`, `overrides` |
+| AC-35 | Only a finding on the project's latest check can be overridden. A finding on an older check returns 409 (D11, D26). | Auto (API) | Pass: `overrides` |
+| AC-36 | A problem with open debt cannot be overridden again. It returns 409 (D26). | Auto (API) | Pass: `models`, `overrides` |
+| AC-37 | A valid override creates debt, works out the same check's verdict again and returns it (D2). | Auto (API) | Pass: `overrides` |
+| AC-38 | In a later check, open debt with a matching fingerprint covers the finding, so it does not block (D2). A Critical finding is never covered: with a matching open debt it still gives Blocked. | Auto (API) | Pass: `checks`, `debtClosing` |
+| AC-39 | Secret debt closes (`fixed`) when every file where the secret was found is in the new check and the secret is not found in any submitted file (D22). | Auto (API) | Pass: `debtClosing` |
+| AC-40 | Secret debt does **not** close when its original file was left out of the check. | Auto (API) | Pass: `debtClosing` |
+| AC-68 | A secret found in two files gets one debt listing both files. In a later check where only one file is fixed and only that file is submitted, the debt stays open (D22). | Auto (API) | Pass: `debtClosing` |
+| AC-41 | Secret debt closes (`file_removed`) when each of its files is either submitted or in `removedFiles`, at least one is in `removedFiles`, at least one file is submitted, and the secret is not found in any submitted file (D4, D22). | Auto (API) | Pass: `debtClosing` |
+| AC-61 | A check with `removedFiles` but no submitted files returns 400, and no debt closes (D14). | Auto (API) | Pass: `checks`, `debtClosing` |
+| AC-62 | A check where a file name is in both the submitted files and `removedFiles` returns 400, and no debt closes (D14). | Auto (API) | Pass: `checks`, `debtClosing` |
+| AC-42 | Env debt closes when the same target environment is compared and the setting is present and filled. It stays open for a different target environment, or if the setting is still blank (D1). | Auto (API) | Pass: `debtClosing` |
+| AC-65 | Marking a setting as optional does not close its open debt. The debt closes only when the same target environment is compared and the setting is present and filled in, or by AC-66 (D19). | Auto (API) | Pass: `debtClosing` |
+| AC-66 | Env debt closes with reason `setting_removed` during the next check against the same target environment, when the setting is marked optional and is not in any of the project's environments (D21). | Auto (API) | Pass: `debtClosing` |
+| AC-67 | Env debt stays open when the setting is marked optional but is still in any of the project's environments, including as a blank value (D21). | Auto (API) | Pass: `debtClosing` |
+| AC-43 | Overdue debt blocks a new release, even if that release has no new problems. | Auto (API) | Pass: `checks`, `debtClosing`, `demoSeed` |
+| AC-44 | A check that fixes overdue debt closes it first and is not blocked by it. | Auto (API) | Pass: `debtClosing` |
+| AC-45 | A problem that was fixed and returns is a new problem and can be overridden again. | Auto (API) | Pass: `debtClosing` |
+| AC-46 | `GET /api/projects/:id/debts` lists open, overdue and closed debt, with closing date and reason (`fixed`, `file_removed` or `setting_removed`). | Auto (API) | Pass: `debtList` |
+| AC-47 | The seed script creates a demo project with overdue debt, and running it twice does not create duplicates. | Auto (API) + Manual (run the script) | Pass: `demoSeed`; script run by the user |
+| AC-70 | If the server fails while closing debt or before the final verdict is saved, the check is left **Blocked** with "Check did not finish. Run it again.". Running it again gives the correct verdict (D32). If it fails after an override's debt is saved, the check stays **Blocked**. | Auto (API) | Pass: `debtClosing`, `overrides` |
+| AC-71 | When a later check finds an open debt's secret in a new file, that file is added to the debt, and the debt does not close until the new file is also covered (D33). | Auto (API) | Pass: `debtClosing` |
 
 ### Validation and errors
 
 | ID | Criterion | How checked | Status |
 |---|---|---|---|
-| AC-48 | Every error uses `{ "error": { "message": "...", "field": "..." } }`. | Auto (API) | |
-| AC-49 | An invalid id returns 400. A valid but unknown id returns 404. | Auto (API) | |
-| AC-50 | Limits: 20 files, 200 KB each, 1 MB total per check. More than 20 files or a file over 200 KB returns 400. A request over 1 MB returns 413, including several files each under 200 KB that together pass 1 MB. Both use the standard error format (D10, D26). | Auto (API) | |
-| AC-51 | An unknown route returns 404 in the standard format. | Auto (API) | |
-| AC-52 | With the database stopped, the API returns a clear error (no stack trace) and the server keeps running. | Manual | |
+| AC-48 | Every error uses `{ "error": { "message": "...", "field": "..." } }`. | Auto (API) | Pass: `projects` |
+| AC-49 | An invalid id returns 400. A valid but unknown id returns 404. | Auto (API) | Pass: `checkHistory`, `projects` |
+| AC-50 | Limits: 20 files, 200 KB each, 1 MB total per check. More than 20 files or a file over 200 KB returns 400. A request over 1 MB returns 413, including several files each under 200 KB that together pass 1 MB. Both use the standard error format (D10, D26). | Auto (API) | Pass: `checks`, `projects` |
+| AC-51 | An unknown route returns 404 in the standard format. | Auto (API) | Pass: `projects` |
+| AC-52 | With the database stopped, the API returns a clear error (no stack trace) and the server keeps running. | Manual | Pass: `errorHandler`; database connection cut while running, see section 7 |
 
 ### Screens
 
 | ID | Criterion | How checked | Status |
 |---|---|---|---|
-| AC-53 | The Projects, Project, Result and Debt and history screens can all be reached and do their job. | Manual | |
-| AC-54 | Each screen shows a loading state, an empty state and an error state. | Manual | |
-| AC-55 | Each screen is readable and usable at phone width (375 px) and laptop width (1280 px). | Manual | |
-| AC-56 | Code can be pasted or uploaded. Uploaded files are read in the browser and sent as text. | Manual | |
+| AC-53 | The Projects, Project, Result and Debt and history screens can all be reached and do their job. | Manual | Pass: browser run |
+| AC-54 | Each screen shows a loading state, an empty state and an error state. | Manual | Pass: browser run |
+| AC-55 | Each screen is readable and usable at phone width (375 px) and laptop width (1280 px). | Manual | Pass: browser run (no sideways scroll) and screenshots looked at |
+| AC-56 | Code can be pasted or uploaded. Uploaded files are read in the browser and sent as text. | Manual | Pass: browser run |
 
 ### Process
 
 | ID | Criterion | How checked | Status |
 |---|---|---|---|
-| AC-57 | Automated tests use a test database separate from `releasegate_dev`, in the Docker MongoDB container (D25): each run gets its own `releasegate_<random id>_test`, dropped when the run ends (D31, checked by `testDatabase.test.js`). Dates are controlled by passing "today" in or by faking only `Date` with `vi.useFakeTimers({ toFake: ['Date'] })`. All timers are never faked (D24). | Review of test setup | |
-| AC-58 | All automated tests pass with one command. | Run test command | |
-| AC-59 | No real secret is in the files or Git history. | Manual (search before submitting) | |
+| AC-57 | Automated tests use a test database separate from `releasegate_dev`, in the Docker MongoDB container (D25): each run gets its own `releasegate_<random id>_test`, dropped when the run ends (D31, checked by `testDatabase.test.js`). Dates are controlled by passing "today" in or by faking only `Date` with `vi.useFakeTimers({ toFake: ['Date'] })`. All timers are never faked (D24). | Review of test setup | Pass: `testDatabase`, and setup reviewed |
+| AC-58 | All automated tests pass with one command. | Run test command | Pass: `npm test`, in a fresh clone |
+| AC-59 | No real secret is in the files or Git history. | Manual (search before submitting) | Pass: files and full Git history searched for key patterns and `.env` files |
 
 ## 4. Main workflow (manual)
 
 | ID | Step | Expected | Status |
 |---|---|---|---|
-| MW-1 | Create "Shop App". Add Development and Production environments. `DB_URL` is in Development only. | Project appears. `DB_URL` is required by default (D5). | |
-| MW-2 | Run a check with a fake leaked AWS key in a file, Development → Production. | **Blocked**: one Critical (key) and one High (`DB_URL` missing_or_blank). | |
-| MW-3 | Try to override the leaked key. | Refused, because it is Critical. | |
-| MW-4 | Remove the key and check again. Override `DB_URL` with an owner, a reason and a due date within 3 days. | Check is Blocked by `DB_URL` until the override. After it, **Released with debt**. | |
-| MW-5 | Open the demo project (from the seed script) and run a check. | **Blocked** by overdue debt. | |
-| MW-6 | Back in Shop App, add `DB_URL` to Production and check again. | `DB_URL` debt closes. Verdict is **Safe**. | |
+| MW-1 | Create "Shop App". Add Development and Production environments. `DB_URL` is in Development only. | Project appears. `DB_URL` is required by default (D5). | Pass: browser run |
+| MW-2 | Run a check with a fake leaked AWS key in a file, Development → Production. | **Blocked**: one Critical (key) and one High (`DB_URL` missing_or_blank). | Pass: browser run |
+| MW-3 | Try to override the leaked key. | Refused, because it is Critical. | Pass: browser run |
+| MW-4 | Remove the key and check again. Override `DB_URL` with an owner, a reason and a due date within 3 days. | Check is Blocked by `DB_URL` until the override. After it, **Released with debt**. | Pass: browser run |
+| MW-5 | Open the demo project (from the seed script) and run a check. | **Blocked** by overdue debt. | Pass: browser run |
+| MW-6 | Back in Shop App, add `DB_URL` to Production and check again. | `DB_URL` debt closes. Verdict is **Safe**. | Pass: browser run |
 
 ## 5. Bad input to try in Phase 5
 
@@ -158,4 +158,17 @@ Empty forms; invalid and unknown ids; very large text; more than 20 files; dupli
 
 | # | Found in | Steps | Expected | Actual | Severity | Status |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| 1 | Code review, item 5 | Server fails while closing debt, then a High finding on that unfinished check is overridden | Refused | The check became Released with debt | High | Fixed, tested |
+| 2 | Reading the check form | Paste code, then press Run check without adding it to the list | Code is checked | Code was skipped and the result could be Safe | High | Fixed, in the browser run |
+| 3 | Reading the check form | Upload `index.js` from two folders | Both checked, or a warning | The second silently replaced the first | Medium | Fixed with a warning, in the browser run |
+| 4 | Code review, item 6 | Run a check with no files | Result says no code was scanned | Safe, with no mention of it | High | Fixed, in the browser run |
+| 5 | Code review, item 6 | Choose a `.env` file in the code file picker | Refused | Its values were sent to the server (never stored) | Medium | Fixed, in the browser run |
+
+## 7. Phase 5 results (18 Dec 2026)
+
+All 71 criteria and all 6 workflow steps pass.
+
+- **Automated:** 302 server tests and 42 client tests.
+- **Browser run:** a script served the built client and the server on a throwaway `_test` database, and used them in headless Chrome at 1280 px and 375 px. It did MW-1 to MW-6 and checked AC-11, AC-30, AC-53, AC-54, AC-55 and AC-56. A person should still look at the screens once.
+- **Database stopped (AC-52):** the connection to MongoDB was cut while the server ran. Reads, writes and the health route returned 503 "Database unavailable" in the standard format. The first request after the cut took 5 seconds to fail, and later ones failed at once. The server kept running and worked again when the connection returned.
+- **Bad input (section 5):** every item is covered by the automated tests or the browser run.

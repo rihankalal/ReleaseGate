@@ -22,11 +22,11 @@ The user is short on time.
 | 1. Requirements | **Done** (approved 18 Dec 2026) | Explain the three rules; approve the acceptance criteria |
 | 2. Design | **Done** (approved 18 Dec 2026) | Design approved (explanation gate dropped) |
 | 3. Setup | **Done** (18 Dec 2026). Automated checks pass; the user checks the client on 5180 by hand | Both apps start, health route works, one sample test passes |
-| 4. Implementation | **In progress**: items 1–6 done; item 7 (README and screenshots) is left | Per item: plan approved, tests pass, tried by hand, LEARNING and Code0 log notes written |
-| 5. System testing | Not started | Every criterion marked pass or fail with evidence |
-| 6. Fix and retest | Not started | No Critical or High bugs remain |
+| 4. Implementation | **Done** (18 Dec 2026) | Per item: plan approved, tests pass, tried by hand, LEARNING and Code0 log notes written |
+| 5. System testing | **Done** (18 Dec 2026): 71 of 71 pass | Every criterion marked pass or fail with evidence |
+| 6. Fix and retest | **Done**: 5 bugs found during items 5 and 6, all fixed | No Critical or High bugs remain |
 | 7. Review | Not started | Agreed fixes done, all tests pass |
-| 8. Documentation | Not started | README works in a fresh folder |
+| 8. Documentation | **Done**: README followed in a fresh clone | README works in a fresh folder |
 | 9. Final acceptance | Not started | Tests, workflow, secrets, public repo, `LEARNING.md` complete |
 
 ## Done
@@ -165,13 +165,19 @@ The user is short on time.
   - A script ran the built app on a throwaway `_test` database in headless Chrome, then exited. It passed MW-1 to MW-6, AC-11 (no `.env` value in any request), AC-30 (no code or values in the server log), AC-54 (loading, error and retry on every screen) and AC-56. No screen scrolls sideways at 375 px or 1280 px (AC-55).
 - **Not checked:** the dev server on 5180, and the screens by a person (user).
 
+### Phase 4, item 7, and Phase 5 (18 Dec 2026)
+
+- `README.md` written, with screenshots in `docs/screenshots/`.
+- Every criterion marked in `TEST_PLAN.md`, with evidence. The bug log has the 5 bugs found while building items 5 and 6. Section 7 says how the manual criteria were checked.
+- The README was followed in a fresh clone: install, test and build passed. MongoDB was already running, so `npm run db:up` was not run there.
+
 ## Open questions
 
 None.
 
 ## Open bugs
 
-None yet.
+None. Fixed bugs are in `TEST_PLAN.md` section 6.
 
 ## Next step
 
@@ -183,4 +189,6 @@ None yet.
 
 **User checks by hand (item 6):** run `npm run dev --prefix server` and `npm run dev --prefix client` in two terminals, then open http://localhost:5180.
 
-Then Phase 4, item 7: README and screenshots. After that, Phase 5: mark every criterion in `TEST_PLAN.md`.
+Then Phase 7 (final review) and Phase 9 (final acceptance).
+
+**Only the user can do:** correct the Setup part of `CODE0_LOG.md`, which says "All code is written through Code0" (true for items 1–4 only); write the full log entries; and submit.
