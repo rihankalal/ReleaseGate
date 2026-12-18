@@ -22,7 +22,7 @@ The user is short on time.
 | 1. Requirements | **Done** (approved 18 Dec 2026) | Explain the three rules; approve the acceptance criteria |
 | 2. Design | **Done** (approved 18 Dec 2026) | Design approved (explanation gate dropped) |
 | 3. Setup | **Done** (18 Dec 2026). Automated checks pass; the user checks the client on 5180 by hand | Both apps start, health route works, one sample test passes |
-| 4. Implementation | **In progress**: item 1 done | Per item: plan approved, tests pass, tried by hand, LEARNING and Code0 log notes written |
+| 4. Implementation | **In progress**: items 1–2 done | Per item: plan approved, tests pass, tried by hand, LEARNING and Code0 log notes written |
 | 5. System testing | Not started | Every criterion marked pass or fail with evidence |
 | 6. Fix and retest | Not started | No Critical or High bugs remain |
 | 7. Review | Not started | Agreed fixes done, all tests pass |

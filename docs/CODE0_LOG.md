@@ -83,3 +83,6 @@ Fill in one entry straight after each task. Choose the best 3-5 for the README. 
 - 18 Dec 2026, Phase 4 item 1: project routes, validation and one error handler built. Decisions: names capped at 100 characters; success responses are the plain object.
   The first test run failed: models tried to build indexes on import, before the database connected (buffering is off). This would also have left the real server without the unique-name index. Fix: `connectDb` builds indexes after connecting.
   Result: `npm test --prefix server` 43 of 43 passed.
+- 18 Dec 2026, Phase 4 item 2: `secretScan` built from one pattern table. Decision D28: private keys show only `****`.
+  The first test run had 4 failures: 3 from a fake Google key one character too long (test data), and 1 real bug: `${process.env.X}` was flagged as a random string. Fix: the random rule skips `${`.
+  Result: `npm test --prefix server` 97 of 97 passed, including a 200 KB speed test against slow regexes.

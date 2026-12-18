@@ -51,6 +51,7 @@ function isRealPassword(match) {
 /** Random-string rule: long, varied, and not a URL or path. */
 function isRandomLooking(match) {
   const value = match.groups.value;
+  if (value.includes('${')) return false; // template literal reference, such as `${process.env.X}`
   if (value.includes('://')) return false;
   if (/^(?:\.\.?\/|\/)/.test(value)) return false;
   if (charClassCount(value) < MIN_RANDOM_CHAR_CLASSES) return false;

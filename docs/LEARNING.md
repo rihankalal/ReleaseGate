@@ -100,3 +100,27 @@ When a team ships with a known High problem, the app records it as debt with an 
    Two requests can both "find nothing" at the same moment and both insert. A unique index makes MongoDB the single referee: the second insert fails with error 11000, which the error handler turns into 409. The check and the write happen as one step.
 2. *Why one central error handler instead of `res.status(400)` in each route?*
    Every error then has the same shape, so the client needs one way to show errors. Unexpected errors can't leak a stack trace or internal message by accident. Routes just throw; Express 5 passes rejected promises to the handler, so no try/catch is needed.
+
+## Phase 4, item 2: the secret scan (`secretScan`)
+
+**What it does:** reads code text and returns a list of findings. Each finding has a type, a severity, a file, a line, a masked preview, a fingerprint and fix advice. It never returns the secret itself.
+
+**How it works, simply:**
+- **One table of patterns.** Each row has a type, a severity, a regular expression, a mask style and fix text.
+  - Critical: AWS key ID, private key, GitHub token, Stripe live key, Slack token.
+  - High: Google API key, and a password written in the code.
+  - Medium: a quoted string that looks random.
+- **Each match records where the secret starts and ends** (the regex `d` flag).
+- **One finding per piece of text (D18):** sort the matches from most to least severe, then keep a match only if it doesn't overlap one already kept. `password = "AKIA..."` therefore gives one Critical finding.
+- **Line number:** the start position of every line is worked out once, then a binary search finds the line for a position.
+- **Fingerprint:** a keyed hash, HMAC-SHA256 of `type:value` with `FINGERPRINT_KEY`. The same secret anywhere gives the same fingerprint, so debt can follow it, but it can't be reversed.
+- **Mask:** known keys show their first 4 characters then `****`. Passwords, random strings and private keys show only `****` (D17, D28).
+- **"Looks random"** means at least 20 characters, no spaces, at least two kinds of characters, and a high Shannon entropy (how evenly the characters are spread). URLs, paths and `${...}` references are skipped.
+- **Safe on big files:** no regex has a repeat inside a repeat. The password name is checked in code rather than in the regex, so a 200 KB file can't make the scanner hang.
+
+**Interview questions**
+
+1. *How would a regex make your server hang, and how did you avoid it?*
+   Some patterns, such as `[a-z]*password[a-z]*`, backtrack: on a very long word with no match, the engine tries a huge number of ways to split it before giving up. That is called ReDoS. The patterns here have no nested or adjacent repeats that compete for the same text. The password rule matches any `name = "value"` and checks the name in plain code. A test scans 200 KB worst-case inputs and must finish in under 2 seconds.
+2. *What is Shannon entropy, and why use it to find secrets?*
+   It measures how unpredictable each character is, in bits. Normal words repeat letters, so they score low. Random keys use many different characters evenly, so they score high. It is a guess, which is why these findings are only Medium and never block a release.
