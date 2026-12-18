@@ -9,11 +9,15 @@ mongoose.set('autoIndex', false);
 
 const SERVER_SELECTION_TIMEOUT_MS = 5000;
 
-// Connects, then builds the indexes of every registered model (such as the unique
-// project nameKey, D13). Callers import the app, and with it the models, first.
+// Connects, then makes every registered model's indexes match its schema (such as the
+// unique project nameKey, D13, and environment projectId + nameKey, D30). syncIndexes also
+// drops indexes no schema declares, so the schemas are the single source of truth.
+// Callers import the app, and with it the models, first.
 export async function connectDb(uri) {
   await mongoose.connect(uri, { serverSelectionTimeoutMS: SERVER_SELECTION_TIMEOUT_MS });
-  await Promise.all(Object.values(mongoose.models).map((model) => model.createIndexes()));
+  for (const model of Object.values(mongoose.models)) {
+    await model.syncIndexes();
+  }
 }
 
 export async function disconnectDb() {

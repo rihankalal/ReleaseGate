@@ -103,6 +103,7 @@ describe('GET /api/projects/:id', () => {
     await Environment.create({
       projectId: project._id,
       name: 'Production',
+      nameKey: makeNameKey('Production'),
       keys: [{ name: 'DB_URL', isBlank: true }],
     });
 
