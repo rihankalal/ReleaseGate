@@ -1,4 +1,5 @@
-import { beforeAll, afterAll } from 'vitest';
+import { beforeAll, beforeEach, afterAll } from 'vitest';
+import mongoose from 'mongoose';
 import { connectDb, disconnectDb } from '../src/db.js';
 
 const DEFAULT_TEST_URI = 'mongodb://127.0.0.1:27018/releasegate_test';
@@ -15,6 +16,14 @@ process.env.FINGERPRINT_KEY = 'test-only-fingerprint-key-0123456789abcdef';
 
 beforeAll(async () => {
   await connectDb(TEST_URI);
+  // Build unique indexes (such as project nameKey) before any test relies on them.
+  await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
+});
+
+// Every test starts from an empty database (AC-57). deleteMany, not drop, so indexes stay.
+beforeEach(async () => {
+  const collections = await mongoose.connection.db.collections();
+  await Promise.all(collections.map((collection) => collection.deleteMany({})));
 });
 
 afterAll(async () => {
