@@ -225,9 +225,12 @@ One error class carries `status`, `message` and `field`. One error middleware tu
 | `/checks/:id` | Result | Verdict, reasons, score, findings with masked previews, override form on uncovered High findings |
 | `/projects/:id/debts` | Debt and history | Open, overdue and closed debt; check history |
 
+- Pages are switched with `react-router`.
 - `client/src/api/` has one fetch helper that understands the error format, so every screen shows errors the same way.
 - Every screen has loading, empty and error states (AC-54).
-- Uploaded files are read in the browser and sent as text (AC-56).
+- Uploaded files are read in the browser and sent as text (AC-56). A browser gives only a file's own name, so the form says when a file replaces another with the same name. Pasted code is checked even if it was not added to the list first. Both stop a file being missed without the user knowing.
+- The check form lists the files that open secret debt is waiting on (D22, D33), so the user knows what to include to close it.
+- Override is offered only on the latest check. An older check links to the latest one (D11).
 
 ## 7. Database and tests
 

@@ -197,3 +197,22 @@ When a team ships with a known High problem, the app records it as debt with an 
    I chose the order of the writes so that every half-finished state is the safe one. A check that closes debt is saved as "blocked, did not finish" before anything else changes, and its real verdict is written last, from what is really in the database. For an override, the debt is saved before the verdict changes. Tests force a failure between the writes and check that the result is still blocked, and that running the check again recovers.
 2. *Why check for open debt in code if the unique index already prevents duplicates?*
    They do different jobs. The check in code gives a clear message in the normal case. But two requests can both pass it at the same moment, before either has saved. Only the database can settle that, so the index is the real guarantee, and its error is turned into the same 409 message.
+
+## Phase 4, item 6: the React pages
+
+**What it does:** four screens. Projects lists and creates projects. Project saves environments, marks settings required and runs a check. Result shows the verdict and lets you override High problems. Debt and history shows open, overdue and closed debt and past checks.
+
+**How it works, simply:**
+- **One way to call the server:** `api/client.js` turns every failure into an `ApiError` with a message a person can read, even when the server is down and sends back nothing useful.
+- **One way to load:** the `useLoad` hook gives each page its data or its error. A page shows loading, then an error with "Try again", or the content. If you leave a page before the answer arrives, the answer is ignored.
+- **One way to submit:** `useSubmit` blocks a second click while the first is running and keeps the error next to the form.
+- **`.env` values stay in the browser:** the text sits in the form only. `parseEnv` gives names and `isBlank`, only those are sent, and the box is cleared after saving.
+- **The server stays in charge:** the date picker limits the due date to 3 days, but only as a help. The server checks it again.
+- **After an override** the server returns the check with its new verdict, so the page updates without loading again.
+
+**Interview questions**
+
+1. *The date picker already limits the due date. Why check it again on the server?*
+   Anyone can send a request without using the page, and the computer's clock can be wrong. The check in the browser saves the user a mistake. The check on the server is the actual rule.
+2. *What could make a checking tool dangerous, even if its scan is correct?*
+   Saying "Safe" about something it never looked at. Two examples came up here: pasted code that was never added to the list, and two files with the same name, where one replaced the other. Both would have been skipped silently. Now pasted code is always included, and the form says when a file was replaced.

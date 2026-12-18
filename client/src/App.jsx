@@ -1,39 +1,37 @@
-import { useEffect, useState } from 'react';
+import { BrowserRouter, Link, Route, Routes } from 'react-router';
+import { DebtPage } from './pages/DebtPage.jsx';
+import { ProjectPage } from './pages/ProjectPage.jsx';
+import { ProjectsPage } from './pages/ProjectsPage.jsx';
+import { ResultPage } from './pages/ResultPage.jsx';
 
-/**
- * Asks the server for its health and turns the answer into one line of text.
- * @returns {Promise<string>}
- */
-async function fetchHealthText() {
-  try {
-    const res = await fetch('/api/health');
-    const body = await res.json();
-    if (!res.ok) {
-      return `Server problem: ${body?.error?.message ?? `HTTP ${res.status}`}`;
-    }
-    return `Server: ${body.status}, database: ${body.database}`;
-  } catch {
-    return 'Server problem: could not reach the server. Is it running?';
-  }
+function NotFoundPage() {
+  return (
+    <>
+      <h1>Page not found</h1>
+      <p>
+        <Link to="/">Go to projects</Link>
+      </p>
+    </>
+  );
 }
 
 export default function App() {
-  const [healthText, setHealthText] = useState('Checking server…');
-
-  useEffect(() => {
-    let active = true;
-    fetchHealthText().then((text) => {
-      if (active) setHealthText(text);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-
   return (
-    <main>
-      <h1>ReleaseGate</h1>
-      <p>{healthText}</p>
-    </main>
+    <BrowserRouter>
+      <nav className="top-bar" aria-label="Main">
+        <Link to="/" className="brand">
+          ReleaseGate
+        </Link>
+      </nav>
+      <main>
+        <Routes>
+          <Route path="/" element={<ProjectsPage />} />
+          <Route path="/projects/:id" element={<ProjectPage />} />
+          <Route path="/projects/:id/debts" element={<DebtPage />} />
+          <Route path="/checks/:id" element={<ResultPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </main>
+    </BrowserRouter>
   );
 }

@@ -22,7 +22,7 @@ The user is short on time.
 | 1. Requirements | **Done** (approved 18 Dec 2026) | Explain the three rules; approve the acceptance criteria |
 | 2. Design | **Done** (approved 18 Dec 2026) | Design approved (explanation gate dropped) |
 | 3. Setup | **Done** (18 Dec 2026). Automated checks pass; the user checks the client on 5180 by hand | Both apps start, health route works, one sample test passes |
-| 4. Implementation | **In progress**: items 1–5 done | Per item: plan approved, tests pass, tried by hand, LEARNING and Code0 log notes written |
+| 4. Implementation | **In progress**: items 1–6 done; item 7 (README and screenshots) is left | Per item: plan approved, tests pass, tried by hand, LEARNING and Code0 log notes written |
 | 5. System testing | Not started | Every criterion marked pass or fail with evidence |
 | 6. Fix and retest | Not started | No Critical or High bugs remain |
 | 7. Review | Not started | Agreed fixes done, all tests pass |
@@ -156,6 +156,15 @@ The user is short on time.
 - **Evidence:** `npm test --prefix server`: 16 files, 302 of 302 passed. No existing test was changed. This covers AC-31 to AC-47, AC-61, AC-62, AC-65 to AC-68, AC-70 and AC-71. Six rules were broken on purpose in a scratch copy, and the tests caught each one.
 - **Not checked:** running the seed script against `releasegate_dev`, and trying the routes by hand (user).
 
+### Phase 4, item 6: React pages (18 Dec 2026)
+
+- **Built with another AI coding tool:** Projects, Project, Result, and Debt and history screens; `api/client.js`; the `useLoad` and `useSubmit` hooks; `react-router` for pages.
+- **Problems found and fixed:** pasted code that was not added to the list was left out of the check, and a file with the same name as another replaced it silently. An environment could not be saved with no settings, which D21 can need. A code review then found that a check with no files could say Safe without saying that no code was scanned. The Result screen now says so. A `.env` file is refused in the code file picker.
+- **Evidence:**
+  - `npm test --prefix client`: 42 of 42 passed. `npm run build --prefix client` passed.
+  - A script ran the built app on a throwaway `_test` database in headless Chrome, then exited. It passed MW-1 to MW-6, AC-11 (no `.env` value in any request), AC-30 (no code or values in the server log), AC-54 (loading, error and retry on every screen) and AC-56. No screen scrolls sideways at 375 px or 1280 px (AC-55).
+- **Not checked:** the dev server on 5180, and the screens by a person (user).
+
 ## Open questions
 
 None.
@@ -172,4 +181,6 @@ None yet.
 
 **User checks by hand (item 5):** run `npm run seed --prefix server`, then open `GET /api/projects` and the demo project's `/debts` and `/checks`.
 
-Then Phase 4, item 6: the React pages.
+**User checks by hand (item 6):** run `npm run dev --prefix server` and `npm run dev --prefix client` in two terminals, then open http://localhost:5180.
+
+Then Phase 4, item 7: README and screenshots. After that, Phase 5: mark every criterion in `TEST_PLAN.md`.

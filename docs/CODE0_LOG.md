@@ -95,3 +95,6 @@ Fill in one entry straight after each task. Choose the best 3-5 for the README. 
 - 18 Dec 2026, Phase 4 item 5: Code0's allowance ran out, so this item was built with another AI coding tool. Overrides, the closing rules, the debt list and the demo seed. Two new decisions came out of planning: D32 (an unfinished check stays blocked) and D33 (debt follows a secret into new files).
   All the new tests passed on their first run, so six rules were broken on purpose in a scratch copy, one at a time. The tests caught all six.
   A code review then found that an override could settle an unfinished check. It now returns 409, with a test.
+- 18 Dec 2026, Phase 4 item 6: the four React screens built with another AI coding tool. One new package: `react-router`.
+  The main workflow (MW-1 to MW-6) was run in headless Chrome against a throwaway database, at 375 px and 1280 px wide. It passed.
+  Looking through the forms found two ways a file could be skipped without the user knowing: pasted code not added to the list, and two files with the same name. Both fixed.
