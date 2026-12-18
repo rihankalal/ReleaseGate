@@ -10,6 +10,7 @@ import { closeReasonFor, locationFor, newFilesFor } from './debtRules.js';
 import { judge, markCovered, markExpected, VERDICT } from './verdict.js';
 
 const DUPLICATE_KEY_CODE = 11000;
+const MAX_SETTLE_TRIES = 5;
 export const UNFINISHED_REASON = 'Check did not finish. Run it again.';
 
 const openDebtExists = () =>
@@ -50,18 +51,25 @@ async function closeDebt({ debt, closeReason }) {
   );
 }
 
-/** Works out a saved check's verdict from the project's debts and expected findings now, and saves it. */
-export async function settleVerdict(check, today) {
+/**
+ * Works out a saved check's verdict from the project's debts and expected findings now, and saves it.
+ * Two changes to one check can arrive together (an override and an expected mark). Each save needs the
+ * version it started from, so the slower one starts again from what the other saved.
+ */
+export async function settleVerdict(check, today, triesLeft = MAX_SETTLE_TRIES) {
   const openDebts = await findOpenDebts(check.projectId);
   const { findings: saved, filesChecked } = check.toObject();
   const findings = await markFindings(check.projectId, saved, openDebts);
-  const settled = await Check.findByIdAndUpdate(
-    check._id,
-    { $set: { findings, ...judge({ findings, filesChecked }, openDebts, today) } },
+  const settled = await Check.findOneAndUpdate(
+    { _id: check._id, __v: check.__v },
+    { $set: { findings, ...judge({ findings, filesChecked }, openDebts, today) }, $inc: { __v: 1 } },
     { returnDocument: 'after', runValidators: true },
   );
-  if (!settled) throw notFound('Check not found', 'id');
-  return settled;
+  if (settled) return settled;
+  const current = await Check.findById(check._id);
+  if (!current) throw notFound('Check not found', 'id');
+  if (triesLeft <= 1) throw conflict('This check is being changed by someone else. Try again');
+  return settleVerdict(current, today, triesLeft - 1);
 }
 
 /**

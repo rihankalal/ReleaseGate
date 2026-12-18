@@ -40,11 +40,21 @@ The risk score is the total points, capped at 100. The score is for information.
 
 Check these in order:
 
-1. **Blocked:** a Critical or High finding has no open debt covering it, or the project has any overdue debt.
-2. **Released with debt:** the release is not blocked, but the project has open debt.
-3. **Safe:** there are no blocking findings and no open debt.
+1. **Blocked:** a Critical or High finding has no open debt covering it.
+2. **Blocked by debt:** the project has overdue debt.
+3. **Incomplete:** a check was skipped. Today this means no code was uploaded, so the secret scan did not run.
+4. **Passed with notes:** there are Medium or Low findings that are not marked as expected, or open debt.
+5. **Safe:** all three checks ran and found nothing.
 
-An override creates the debt, then the verdict for that check is worked out again.
+The verdict comes from the results of the three checks (D34). Each one is **failed**, **skipped**, **notes** or **passed**:
+
+| Check | Failed | Skipped | Notes |
+|---|---|---|---|
+| Secret scan | Critical or uncovered High secret | No code uploaded | Any other secret finding |
+| Env drift | Uncovered High setting | Never | Any other setting finding |
+| Release debt | Any overdue debt | Never | Any open debt |
+
+An override creates the debt, then the verdict for that check is worked out again. The same happens when a finding is marked as expected (D35).
 
 ## Privacy rules
 
@@ -67,9 +77,9 @@ Without this rule, leaving a file out of a check would wrongly close its debt.
 
 | Collection | Main fields |
 |---|---|
-| `projects` | name, settings `[{ name, required }]` |
+| `projects` | name, settings `[{ name, required }]`, expectedFingerprints (D35) |
 | `environments` | projectId, name, nameKey, keys `[{ name, isBlank }]`; unique on projectId + nameKey, so names are case-insensitive (D30) |
-| `checks` | projectId, sourceEnvId, targetEnvId, filesChecked, findings, score, verdict, createdAt |
+| `checks` | projectId, sourceEnvId, targetEnvId, filesChecked, findings, score, debtCounts, verdict, createdAt |
 | `debts` | projectId, checkId, fingerprint, location, severity, owner, reason, dueDate, status, closedAt |
 
 ## API
@@ -84,6 +94,7 @@ Without this rule, leaving a file out of a check would wrongly close its debt.
 | `POST /api/projects/:id/checks` | Run a check |
 | `GET /api/projects/:id/checks` | Show check history |
 | `POST /api/checks/:id/overrides` | Override a finding and create debt |
+| `PUT /api/checks/:id/findings/:findingId/expected` | Mark a Medium or Low finding as expected, or undo it (D35) |
 | `GET /api/projects/:id/debts` | List open and closed debt |
 
 Errors use one format: `{ "error": { "message": "...", "field": "..." } }`
@@ -102,8 +113,9 @@ server/
 client/
   src/
     api/           calls to the server
-    pages/         Projects, Project, Result, Debt
-    components/
+    pages/         Projects, Project (checks), Result, Debt, Environments
+    components/    VerdictBanner, CheckCard, FindingRow, EnvForm and others
+    styles/        tokens.css holds every colour
     utils/         parseEnv (removes values)
 docs/
   SPEC.md
@@ -167,8 +179,8 @@ Added in Phase 1. These settle points the sections above leave open. They do not
 | # | Decision | Why |
 |---|---|---|
 | D1 | Env drift has one problem type for required settings: `missing_or_blank`. The env fingerprint uses project, target environment, `missing_or_blank` and the setting name. Env debt closes only when the same target environment is compared and the setting is present and not blank (or by D21, added later). | With separate "missing" and "blank" types, a setting that went from missing to blank would change fingerprint and wrongly close its debt. |
-| D2 | An override creates the debt and the same check's verdict is worked out again and returned. In later checks, open debt with a matching fingerprint covers that finding. | Matches the Verdict section. The user sees "Released with debt" straight away and does not override the same problem on every check. |
-| D3 | Safe means no blocking findings and no open debt anywhere in the project. | Same as the Verdict section. Simple to explain and strict. |
+| D2 | An override creates the debt and the same check's verdict is worked out again and returned. In later checks, open debt with a matching fingerprint covers that finding. | Matches the Verdict section. The user sees "Passed with notes" straight away and does not override the same problem on every check. |
+| D3 | Safe means no blocking findings and no open debt anywhere in the project. Made stricter by D34. | Same as the Verdict section. Simple to explain and strict. |
 | D4 | A check request may include `removedFiles`, a list of file names the user says were deleted. Secret debt whose original file is on that list closes with reason `file_removed` if the secret is not found in any submitted file (refined by D22: every original file must be submitted or removed). No new route. | Without it, debt on a deleted or renamed file could never close and, once overdue, would block the project forever. **The app trusts the user's statement**, which is a known limitation. |
 | D5 | A setting name seen for the first time in any environment is added to the project's settings as **required**. The user can mark it optional. | Safe by default. A forgotten setting blocks rather than slips through. |
 | D6 | A due date is a calendar date (`YYYY-MM-DD`). Allowed: today to today + 3, both included. Debt is overdue once its due date has ended. "Today" is always worked out in IST (`Asia/Kolkata`), on the server. | Removes time-zone surprises. The server, not the browser, decides the date, so the user cannot bend it. |
@@ -211,13 +223,17 @@ Details are in `docs/DESIGN.md`.
 | D31 | Each server test run uses **its own database**, `releasegate_<random id>_test` (12 hex characters), made from the base name in `MONGODB_URI_TEST`. It is created when first used and dropped when the run ends, pass or fail. The `_test` guard is checked on the base name, on the run's name before connecting, and again before dropping. No retries or longer timeouts. | Two runs, or a run and a dev server, shared `releasegate_test` and changed each other's data, causing random failures in items 3 and 4. A database per run removes the cause instead of hiding it. |
 | D32 | A check that closes debts is saved as **blocked** first, with the reason "Check did not finish. Run it again.". Then the debts are closed, and the check's real verdict is worked out from the debts still open in the database and saved last. A check that closes nothing is written once. | There are no transactions. With the verdict saved first, a failure before the debts closed could leave a check saying "safe" while its debts were still open. Now a failure between any two writes leaves the check blocked, and running it again finishes the job. |
 | D33 | When a check finds an open secret debt's fingerprint in a file the debt does not list, that file is added to the debt's `location`. This refines D22: "every file" means every file where the secret has been found since the override. | With only the original files listed, a secret moved from `a.js` to `b.js` could have its debt closed by a check that submitted only the clean `a.js`, while `b.js` still leaked. |
+| D34 | There are **five verdicts**, checked in this order: Blocked, Blocked by debt, Incomplete, Passed with notes, Safe. Safe needs all three checks to have run and found nothing. Replaces "Released with debt" and tightens D3. | A check with no code said "Safe" although no code was scanned. The most serious answer comes first, so Incomplete never hides a block. Incomplete comes before Passed with notes, because "passed" would be wrong when one check never ran. |
+| D35 | A **Medium or Low** finding can be **marked as expected**. It must be on the latest check. The project remembers its fingerprint, so later checks show it as expected too. An expected finding stays visible but does not count in the score or the verdict. It can be undone. Critical and High are refused. | An extra setting in one environment is often on purpose. Without this, a project with one could never be Safe again, and people would stop reading the notes. High problems already have overrides, with an owner and a due date, so this can't be used to get around them. |
 
 ### Data model additions caused by these decisions
 
 - `projects`: add `nameKey` (lowercased, trimmed, spaces collapsed), unique, needed by D13.
 - `environments`: add `nameKey` (same rule), unique together with `projectId`, needed by D30.
 - `checks`: add `filesRemoved` (file names only), needed by D4, and `blockingReasons`, needed by D27.
-- Findings: add `fix` and `covered` (D27).
+- Findings: add `fix` and `covered` (D27), and `expected` (D35).
+- `checks`: add `debtCounts` `{ open, overdue }`, so an old check keeps the numbers it was judged on (D34).
+- `projects`: add `expectedFingerprints` (D35). A fingerprint never reveals the secret.
 - `debts`: add `findingType` and `closeReason`: `fixed`, `file_removed` (D4, D22) or `setting_removed` (D21). Secret debt `location` is `{ files: [{ file, line }] }` (D22). Env debt `location` is `{ targetEnvId, setting }`.
 - `debts`: a unique index on `projectId + fingerprint` for open debts only, so a problem can never have two open debts.
 - Overdue is not stored. It is worked out from `status: open` and `dueDate` (D6), so it can never go stale.
@@ -235,7 +251,7 @@ Details are in `docs/DESIGN.md`.
 - A private key block spanning many lines is reported once, on its `BEGIN` line.
 - The same secret in two files gives two findings with one fingerprint, so one override creates one debt. Its location lists both files (D22). Fixing one file and submitting only that file keeps the debt open.
 - A secret moved to another file keeps the same fingerprint, so its debt stays open.
-- A check with no files is allowed. Secret debt cannot close by "fixed" in it, because no original file was included, and it cannot use `removedFiles` (D14).
+- A check with no files is allowed. It can be Blocked, Blocked by debt or Incomplete, never Safe (D34). Secret debt cannot close by "fixed" in it, because no original file was included, and it cannot use `removedFiles` (D14).
 - A file name that appears in both the submitted files and `removedFiles` is rejected with a 400 error (D14).
 - A project name that differs from an existing one only by case or spaces is a duplicate (D13).
 - A check whose source and target are the same environment is rejected (D15).

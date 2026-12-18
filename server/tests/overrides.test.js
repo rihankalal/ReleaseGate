@@ -186,7 +186,7 @@ describe('one open debt per problem (AC-36, D26)', () => {
 it('a failure after the debt is saved leaves the check blocked, and the next check counts the debt', async () => {
   const check = await shop.check();
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  vi.spyOn(Check, 'findByIdAndUpdate').mockRejectedValueOnce(new Error('lost'));
+  vi.spyOn(Check, 'findOneAndUpdate').mockRejectedValueOnce(new Error('lost'));
 
   const res = await shop.override(check.id, details({ findingId: check.findings[0].id }));
 

@@ -98,3 +98,6 @@ Fill in one entry straight after each task. Choose the best 3-5 for the README. 
 - 18 Dec 2026, Phase 4 item 6: the four React screens built with another AI coding tool. One new package: `react-router`.
   The main workflow (MW-1 to MW-6) was run in headless Chrome against a throwaway database, at 375 px and 1280 px wide. It passed.
   Looking through the forms found two ways a file could be skipped without the user knowing: pasted code not added to the list, and two files with the same name. Both fixed.
+- 18 Dec 2026, UI redesign: built with another AI coding tool, not Code0. Five verdicts from one function (D34), a result for each of the three checks, Mark as expected (D35), and new first-run and Result screens.
+  The reason was a real bug: a check with no code uploaded said Safe. It now says Incomplete.
+  The browser run found one more: a form error pushed the button away while it was being clicked. Fixed.

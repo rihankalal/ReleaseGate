@@ -1,0 +1,185 @@
+/* The result page: header, verdict banner, the three cards and the findings. */
+.result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin-bottom: 1.25rem;
+}
+.result-head > a {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  font-weight: 600;
+}
+.result-head time {
+  color: var(--ink-soft);
+}
+@media (min-width: 46rem) {
+  .result-head time {
+    margin-left: auto;
+  }
+}
+
+/* Verdict */
+.verdict {
+  display: grid;
+  gap: 1rem 1.75rem;
+  padding: 1.5rem;
+  background: var(--wash);
+  border-radius: 10px;
+}
+.verdict h1 {
+  font-size: clamp(1.9rem, 6vw, 2.75rem);
+  color: var(--tone);
+}
+.verdict h1 + p {
+  margin-top: 0.35rem;
+}
+.reasons {
+  margin-top: 0.75rem;
+  padding-left: 1.2rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.score {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.score span {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+.score strong {
+  font-size: 1.9rem;
+  line-height: 1.2;
+  color: var(--tone);
+}
+.gate {
+  width: 6.5rem; /* the viewBox leaves room above for the raised arm */
+}
+.gate-post {
+  fill: var(--ink);
+}
+.gate-arm {
+  transform: rotate(var(--arm, 0deg));
+  transform-origin: 17px 51px;
+  transition: transform 500ms ease-out;
+}
+.gate-arm rect {
+  fill: var(--sheet);
+  stroke: var(--tone);
+  stroke-width: 2;
+}
+.gate-arm path {
+  fill: var(--tone);
+}
+/* Closed for red and grey, half way for amber, raised only for Safe. */
+.verdict.tone-amber {
+  --arm: -32deg;
+}
+.verdict.tone-green {
+  --arm: -78deg;
+}
+@media (min-width: 46rem) {
+  .verdict {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .score {
+    text-align: right;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gate-arm {
+    transition: none;
+  }
+}
+
+/* The three checks */
+.cards {
+  display: grid;
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 46rem) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.5rem;
+  padding: 1rem 1.1rem;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--tone);
+  border-radius: 8px;
+}
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.5rem;
+}
+.card a {
+  justify-self: start;
+  padding: 0.35rem 0;
+  font-weight: 600;
+}
+
+/* Findings */
+.finding {
+  display: grid;
+  gap: 0.4rem;
+  padding: 1rem 1.1rem;
+  overflow-wrap: anywhere;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--tone, var(--grey));
+  border-radius: 8px;
+}
+.finding-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.finding .actions {
+  margin-top: 0.4rem;
+}
+.findings {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.severity {
+  text-transform: capitalize;
+}
+.severity svg {
+  width: 1rem;
+  height: 1rem;
+}
+/* Critical is the only filled tag, so it stands apart from High. */
+.severity-critical {
+  color: var(--on-ink);
+  background: var(--red);
+}
+.override {
+  margin-top: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}

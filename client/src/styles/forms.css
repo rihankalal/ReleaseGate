@@ -1,0 +1,184 @@
+/* Fields, the drop area, the numbered steps and the sticky Run check bar. */
+form {
+  display: grid;
+  gap: 1.25rem;
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1.25rem;
+}
+.field {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+  min-width: 0;
+}
+label,
+legend {
+  font-weight: 600;
+}
+.required {
+  color: var(--red);
+}
+input:not([type='checkbox'], [type='file']),
+select,
+textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.7rem;
+  font: inherit;
+  color: inherit;
+  background: var(--sheet);
+  border: 1px solid var(--field-line);
+  border-radius: 6px;
+}
+select:disabled {
+  color: var(--disabled-ink);
+  background: var(--disabled);
+  border-style: dashed;
+  opacity: 1;
+}
+[aria-invalid='true'] {
+  border-color: var(--red) !important;
+  box-shadow: inset 0 0 0 1px var(--red);
+}
+.field-error {
+  color: var(--red);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+input[type='checkbox'] {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--action);
+}
+textarea {
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  resize: vertical;
+}
+fieldset {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+}
+details > * + * {
+  margin-top: 1rem;
+}
+summary {
+  width: fit-content;
+  padding: 0.5rem 0;
+  color: var(--action);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Drop area. The real file input is inside the label, so keyboard and mouse both work. */
+.drop {
+  position: relative;
+  display: grid;
+  gap: 0.15rem;
+  padding: 1.25rem 1rem;
+  font-weight: 400;
+  text-align: center;
+  background: var(--sheet);
+  border: 2px dashed var(--field-line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.drop strong {
+  color: var(--action);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.drop:hover,
+.drop[data-over='true'] {
+  background: var(--action-wash);
+  border-color: var(--action);
+}
+.drop:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.file-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* What will be sent */
+.preview {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  background: var(--green-wash);
+  border-radius: 6px;
+}
+.preview strong {
+  color: var(--green);
+}
+
+/* Numbered steps */
+.steps {
+  display: grid;
+  gap: 2.5rem;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.step > * {
+  min-width: 0;
+}
+.step-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.step-number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  font-weight: 700;
+  color: var(--on-ink);
+  background: var(--action);
+  border-radius: 50%;
+}
+.step-number.tone-green {
+  background: var(--green);
+}
+
+/* Run check stays in reach while the form is on screen */
+.run-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0 -1.25rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--sheet);
+  border-top: 1px solid var(--line);
+}
+.run-bar p {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.run-bar .error-box {
+  flex-basis: 100%;
+}

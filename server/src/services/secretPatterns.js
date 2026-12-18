@@ -126,6 +126,6 @@ export const SECRET_PATTERNS = Object.freeze([
     ),
     mask: MASK.STARS,
     accept: isRandomLooking,
-    fix: 'This looks like it may be a secret. If it is, move it to an environment variable and replace it. If not, you can ignore this.',
+    fix: 'This looks like it may be a secret. If it is, move it to an environment variable and replace it. If not, mark it as expected.',
   },
 ]);

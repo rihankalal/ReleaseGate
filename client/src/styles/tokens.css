@@ -1,0 +1,54 @@
+/* Every colour in the app. Other files use these names, never a colour code. */
+:root {
+  color-scheme: light;
+
+  /* Surfaces and text */
+  --ground: #eef1f0;
+  --sheet: #ffffff;
+  --ink: #18211f;
+  --ink-soft: #4c5a56;
+  --on-ink: #ffffff;
+  --on-ink-soft: #c3cfcb;
+  --line: #c9d1ce;
+  --field-line: #6f7c78;
+
+  /* Actions */
+  --action: #1d4f5c;
+  --action-strong: #153c46;
+  --action-wash: #dfe8e8;
+  --focus: #c27c00;
+  --focus-on-ink: #ffc24a;
+  --disabled: #dde3e1;
+  --disabled-ink: #5b6764;
+
+  /* Status: red, amber, green, grey. The wash is the background behind the colour. */
+  --red: #a3241c;
+  --red-wash: #fbe9e6;
+  --amber: #7a5200;
+  --amber-wash: #fdf1d3;
+  --green: #1c6440;
+  --green-wash: #e2f3e8;
+  --grey: #48555a;
+  --grey-wash: #e1e6e8;
+
+  --sans: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --mono: ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace;
+}
+
+/* A tone sets the colour and wash for anything that shows a status. */
+.tone-red {
+  --tone: var(--red);
+  --wash: var(--red-wash);
+}
+.tone-amber {
+  --tone: var(--amber);
+  --wash: var(--amber-wash);
+}
+.tone-green {
+  --tone: var(--green);
+  --wash: var(--green-wash);
+}
+.tone-grey {
+  --tone: var(--grey);
+  --wash: var(--grey-wash);
+}

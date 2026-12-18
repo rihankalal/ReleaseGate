@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../api/client.js';
+import { useFieldErrors } from '../hooks/useFieldErrors.js';
 import { useLoad, useSubmit } from '../hooks/useLoad.js';
 import { Empty, ErrorBox, Field, Loading } from '../components/States.jsx';
 import { count } from '../utils/labels.js';
@@ -9,17 +10,19 @@ function NewProjectForm() {
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const { busy, error, run } = useSubmit();
+  const { errorFor, check } = useFieldErrors({ name: name.trim() ? null : 'Enter a project name.' });
   const submit = (event) => {
     event.preventDefault();
+    if (!check(event.currentTarget)) return;
     run(async () => {
       const project = await api.createProject(name);
       navigate(`/projects/${project.id}`);
     });
   };
   return (
-    <form onSubmit={submit}>
-      <Field label="Project name">
-        {(props) => <input {...props} value={name} maxLength={100} required onChange={(e) => setName(e.target.value)} />}
+    <form onSubmit={submit} noValidate>
+      <Field label="Project name" error={errorFor('name')} required>
+        {(props) => <input {...props} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />}
       </Field>
       <ErrorBox error={error} />
       <button type="submit" disabled={busy}>
@@ -33,6 +36,7 @@ export function ProjectsPage() {
   const { data: projects, error, reload } = useLoad(api.listProjects, 'projects');
   return (
     <>
+      <title>Projects | ReleaseGate</title>
       <header className="page-head">
         <h1>Projects</h1>
         <p>Check a release for leaked secrets and missing settings before it goes live.</p>

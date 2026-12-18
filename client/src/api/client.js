@@ -62,4 +62,6 @@ export const api = Object.freeze({
   getCheck: (checkId) => request('GET', `/api/checks/${id(checkId)}`),
   overrideFinding: (checkId, override) =>
     request('POST', `/api/checks/${id(checkId)}/overrides`, override),
+  setExpected: (checkId, findingId, expected) =>
+    request('PUT', `/api/checks/${id(checkId)}/findings/${id(findingId)}/expected`, { expected }),
 });

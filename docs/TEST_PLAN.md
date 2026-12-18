@@ -4,18 +4,18 @@
 
 Students and small teams release software without a DevOps or security person. Two mistakes slip through most often: a secret (API key, private key, password) left in the code, and a setting that exists in development but is missing or empty in production. Sometimes the team notices and releases anyway, promising to fix it later, and then forgets.
 
-ReleaseGate checks a release before it goes live. It scans pasted or uploaded code for secrets and compares the setting names of two environments. It then gives one verdict: **Blocked**, **Released with debt** or **Safe**. When a team accepts a risk, ReleaseGate records it as debt with an owner, a reason and a due date, and keeps watching until the problem is really fixed. Overdue debt blocks every new release.
+ReleaseGate checks a release before it goes live. It scans pasted or uploaded code for secrets and compares the setting names of two environments. It then gives one of five verdicts: **Blocked**, **Blocked by debt**, **Incomplete**, **Passed with notes** or **Safe**. When a team accepts a risk, ReleaseGate records it as debt with an owner, a reason and a due date, and keeps watching until the problem is really fixed. Overdue debt blocks every new release.
 
 **Users:** students and small teams with no dedicated DevOps or security person. There is no login.
 
-**In scope:** projects, environments, secret scan, env drift, verdict and score, overrides, release debt, check history, four screens. **Out of scope:** see `SPEC.md`.
+**In scope:** projects, environments, secret scan, env drift, verdict and score, overrides, release debt, check history, five screens. **Out of scope:** see `SPEC.md`.
 
 ## 2. How to read this plan
 
 - **Auto (unit):** an automated test of a pure function, with no database.
 - **Auto (API):** an automated test through HTTP with Supertest, against a separate test database.
 - **Manual:** a person follows the steps and records what they see.
-- `D1`–`D33` refer to decisions in `SPEC.md` → "Clarifications, risks and edge cases". The design is in `DESIGN.md`.
+- `D1`–`D35` refer to decisions in `SPEC.md` → "Clarifications, risks and edge cases". The design is in `DESIGN.md`.
 - IDs never change once written. Criteria added later get the next free number and sit in their topic's table, so numbers are not always in order.
 - Status starts empty. In Phase 5 each criterion gets **Pass** or **Fail** and a pointer to its evidence. A name in `code` is a test file in `server/tests` or `client/src`. "Browser run" is explained in section 7.
 
@@ -73,11 +73,14 @@ ReleaseGate checks a release before it goes live. It scans pasted or uploaded co
 | AC-23 | The score is the total points (40 / 25 / 10 / 3), capped at 100. | Auto (unit) | Pass: `verdict` |
 | AC-24 | A Critical or High finding with no open debt covering it gives **Blocked**. | Auto (unit) | Pass: `verdict` |
 | AC-25 | Missing and blank required settings block the release. | Auto (API) | Pass: `checks` |
-| AC-26 | Not blocked, but the project has open debt, gives **Released with debt**. | Auto (unit) | Pass: `verdict` |
-| AC-27 | No blocking findings and no open debt gives **Safe**. | Auto (unit) | Pass: `verdict`, `checks` |
+| AC-26 | Not blocked, code was scanned, and the project has open debt, gives **Passed with notes** (D34). | Auto (unit) | Pass: `verdict` |
+| AC-27 | All three checks ran, with no findings and no open debt, gives **Safe** (D34). | Auto (unit) | Pass: `verdict`, `checks` |
 | AC-28 | `POST /api/projects/:id/checks` saves the check with files checked, files removed, findings, score and verdict. It stores no raw code. | Auto (API) + Manual (database inspection) | Pass: `checks` (raw database read) |
 | AC-29 | `GET /api/projects/:id/checks` returns history, newest first. `GET /api/checks/:id` returns one check (D9). | Auto (API) | Pass: `checkHistory` |
 | AC-30 | Raw code and `.env` values never appear in server logs. | Manual (read logs during the main workflow) | Pass: browser run (server log read) |
+| AC-72 | The verdict is one of five, by the order in D34. No code uploaded is **Incomplete** unless something blocks, and is never Safe. | Auto (unit + API) | Pass: `verdict`, `checks`, `verdicts`, `components` |
+| AC-73 | Each check returns the result of the secret scan, env drift and release debt: a status and a count. The Result screen shows them as three cards with a link to the details. | Auto (unit + API) + Manual | Pass: `verdict`, `checks`, `components`, browser run |
+| AC-74 | A Medium or Low finding on the latest check can be marked as expected and undone. It then does not count in the score or verdict, also in later checks. Critical and High are refused (D35). | Auto (API) + Manual | Pass: `expected`, `components`, browser run |
 | AC-63 | A check without a source or target environment returns 400. A check whose source and target are the same environment returns 400 (D15), including the same id in different letter case (D30). | Auto (API) | Pass: `checks` |
 
 ### Overrides and release debt
@@ -104,7 +107,7 @@ All date tests use a controlled "today", never real waiting.
 | AC-65 | Marking a setting as optional does not close its open debt. The debt closes only when the same target environment is compared and the setting is present and filled in, or by AC-66 (D19). | Auto (API) | Pass: `debtClosing` |
 | AC-66 | Env debt closes with reason `setting_removed` during the next check against the same target environment, when the setting is marked optional and is not in any of the project's environments (D21). | Auto (API) | Pass: `debtClosing` |
 | AC-67 | Env debt stays open when the setting is marked optional but is still in any of the project's environments, including as a blank value (D21). | Auto (API) | Pass: `debtClosing` |
-| AC-43 | Overdue debt blocks a new release, even if that release has no new problems. | Auto (API) | Pass: `checks`, `debtClosing`, `demoSeed` |
+| AC-43 | Overdue debt blocks a new release, even if that release has no new problems. The verdict is **Blocked by debt** (D34). | Auto (API) | Pass: `checks`, `debtClosing`, `demoSeed` |
 | AC-44 | A check that fixes overdue debt closes it first and is not blocked by it. | Auto (API) | Pass: `debtClosing` |
 | AC-45 | A problem that was fixed and returns is a new problem and can be overridden again. | Auto (API) | Pass: `debtClosing` |
 | AC-46 | `GET /api/projects/:id/debts` lists open, overdue and closed debt, with closing date and reason (`fixed`, `file_removed` or `setting_removed`). | Auto (API) | Pass: `debtList` |
@@ -126,7 +129,7 @@ All date tests use a controlled "today", never real waiting.
 
 | ID | Criterion | How checked | Status |
 |---|---|---|---|
-| AC-53 | The Projects, Project, Result and Debt and history screens can all be reached and do their job. | Manual | Pass: browser run |
+| AC-53 | The Projects, Project, Environments, Result and Debt and history screens can all be reached and do their job. | Manual | Pass: browser run |
 | AC-54 | Each screen shows a loading state, an empty state and an error state. | Manual | Pass: browser run |
 | AC-55 | Each screen is readable and usable at phone width (375 px) and laptop width (1280 px). | Manual | Pass: browser run (no sideways scroll) and screenshots looked at |
 | AC-56 | Code can be pasted or uploaded. Uploaded files are read in the browser and sent as text. | Manual | Pass: browser run |
@@ -146,9 +149,9 @@ All date tests use a controlled "today", never real waiting.
 | MW-1 | Create "Shop App". Add Development and Production environments. `DB_URL` is in Development only. | Project appears. `DB_URL` is required by default (D5). | Pass: browser run |
 | MW-2 | Run a check with a fake leaked AWS key in a file, Development → Production. | **Blocked**: one Critical (key) and one High (`DB_URL` missing_or_blank). | Pass: browser run |
 | MW-3 | Try to override the leaked key. | Refused, because it is Critical. | Pass: browser run |
-| MW-4 | Remove the key and check again. Override `DB_URL` with an owner, a reason and a due date within 3 days. | Check is Blocked by `DB_URL` until the override. After it, **Released with debt**. | Pass: browser run |
-| MW-5 | Open the demo project (from the seed script) and run a check. | **Blocked** by overdue debt. | Pass: browser run |
-| MW-6 | Back in Shop App, add `DB_URL` to Production and check again. | `DB_URL` debt closes. Verdict is **Safe**. | Pass: browser run |
+| MW-4 | Remove the key and check again. Override `DB_URL` with an owner, a reason and a due date within 3 days. | Check is Blocked by `DB_URL` until the override. After it, **Passed with notes**. | Pass: browser run |
+| MW-5 | Open the demo project (from the seed script) and run a check. | **Blocked by debt**. With no code uploaded too, because a block comes before Incomplete. | Pass: browser run |
+| MW-6 | Back in Shop App, add `DB_URL` to Production and check again, with a code file. | `DB_URL` debt closes. Verdict is **Safe**. | Pass: browser run |
 
 ## 5. Bad input to try in Phase 5
 
@@ -164,13 +167,19 @@ Empty forms; invalid and unknown ids; very large text; more than 20 files; dupli
 | 4 | Code review, item 6 | Run a check with no files | Result says no code was scanned | Safe, with no mention of it | High | Fixed, in the browser run |
 | 5 | Code review, item 6 | Choose a `.env` file in the code file picker | Refused | Its values were sent to the server (never stored) | Medium | Fixed, in the browser run |
 | 6 | Used by hand | Open a Safe result | The raised gate stays inside the verdict panel | The gate covered the project name above it, and the heading below the yellow note had no space | Low | Fixed, the browser run now checks the gate position |
+| 7 | Used by hand | Run a check with no code and one Low finding | Not called safe, because the secret scan never ran | The verdict was Safe, with a note | High | Fixed: five verdicts (D34), tested |
+| 8 | Browser run, redesign | In the override form, fill Owner with spaces and press the button | Both errors show | Leaving the field showed its error, which moved the button away from the click, so nothing happened | Medium | Fixed: the error takes the hint's place, in the browser run |
+| 9 | Code review, redesign | Choose `prod.env` as a code file | Refused, like `.env` | Its values would have been sent (never stored) | Medium | Fixed, tested |
+| 10 | Code review, redesign | Override one finding and mark another as expected at the same moment | Both are kept | The slower save could undo the other, leaving the check Blocked with its debt open | Medium | Fixed: a save needs the version it started from, tested |
 
 ## 7. Phase 5 results (18 Dec 2026)
 
-All 71 criteria and all 6 workflow steps pass.
+Run again after the redesign. All 74 criteria and all 6 workflow steps pass.
 
-- **Automated:** 302 server tests and 42 client tests.
-- **Browser run:** a script served the built client and the server on a throwaway `_test` database, and used them in headless Chrome at 1280 px and 375 px. It did MW-1 to MW-6 and checked AC-11, AC-30, AC-53, AC-54, AC-55 and AC-56. A person should still look at the screens once.
+- **Automated:** 335 server tests and 85 client tests.
+- **Browser run:** a script served the built client and the server on a throwaway `_test` database, and used them in headless Chrome at 1280 px and 375 px. It did MW-1 to MW-6 and checked AC-11, AC-30, AC-53 to AC-56, AC-73 and AC-74.
+- **Accessibility:** axe-core found no problems against WCAG 2.2 A and AA on any screen at both sizes, contrast included. Using only the Tab key, every control on the Project page can be reached, shows a focus outline and is not hidden by the Run check bar. No real screen reader was used.
+- **Still to do:** A person should still look at the screens once.
 - **One unexplained failure:** after fix 6, one browser run stopped when a click timed out on the Demo project screen. The next 8 runs passed and the cause was not found.
 - **Database stopped (AC-52):** the connection to MongoDB was cut while the server ran. Reads, writes and the health route returned 503 "Database unavailable" in the standard format. The first request after the cut took 5 seconds to fail, and later ones failed at once. The server kept running and worked again when the connection returned.
 - **Bad input (section 5):** every item is covered by the automated tests or the browser run.

@@ -23,8 +23,8 @@ The user is short on time.
 | 2. Design | **Done** (approved 18 Dec 2026) | Design approved (explanation gate dropped) |
 | 3. Setup | **Done** (18 Dec 2026). Automated checks pass; the user checks the client on 5180 by hand | Both apps start, health route works, one sample test passes |
 | 4. Implementation | **Done** (18 Dec 2026) | Per item: plan approved, tests pass, tried by hand, LEARNING and Code0 log notes written |
-| 5. System testing | **Done** (18 Dec 2026): 71 of 71 pass | Every criterion marked pass or fail with evidence |
-| 6. Fix and retest | **Done**: 6 bugs found, all fixed | No Critical or High bugs remain |
+| 5. System testing | **Done** (18 Dec 2026): 74 of 74 pass, run again after the redesign | Every criterion marked pass or fail with evidence |
+| 6. Fix and retest | **Done**: 10 bugs found, all fixed | No Critical or High bugs remain |
 | 7. Review | Not started | Agreed fixes done, all tests pass |
 | 8. Documentation | **Done**: README followed in a fresh clone | README works in a fresh folder |
 | 9. Final acceptance | Not started | Tests, workflow, secrets, public repo, `LEARNING.md` complete |
@@ -170,6 +170,14 @@ The user is short on time.
 - `README.md` written, with screenshots in `docs/screenshots/`.
 - Every criterion marked in `TEST_PLAN.md`, with evidence. The bug log has 5 bugs found while building items 5 and 6, and 1 found by using the app. Section 7 says how the manual criteria were checked.
 - The README was followed in a fresh clone: install, test and build passed. MongoDB was already running, so `npm run db:up` was not run there.
+
+### UI redesign (18 Dec 2026)
+
+- **Asked for by the user, built with another AI coding tool.** Not a Code0 activity.
+- **Verdict:** five states from one tested function (D34). Reason: a check with no code said Safe.
+- **New:** results for each of the three checks, and Mark as expected (D35), with one new route.
+- **Screens:** top bar, Environments page, two first-run steps, drag and drop with limits, `.env` preview, errors next to fields, Run check bar, three cards on the Result page.
+- **Evidence:** `TEST_PLAN.md` section 7. Before and after screenshots are in `docs/screenshots/`.
 
 ## Open questions
 

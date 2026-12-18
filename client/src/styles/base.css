@@ -1,0 +1,312 @@
+/* Page, text, layout, buttons and small shared pieces. */
+:root {
+  font: 16px/1.55 var(--sans);
+  color: var(--ink);
+  background: var(--ground);
+  scroll-padding: 1rem 0 6rem; /* keeps a focused field clear of the sticky bar */
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol {
+  margin: 0;
+}
+h1 {
+  font-size: 1.9rem;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-size: 1.2rem;
+  letter-spacing: -0.01em;
+}
+h3 {
+  font-size: 1rem;
+}
+code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+a {
+  color: var(--action);
+  text-underline-offset: 0.2em;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+/* Headings that get focus from code, so a screen reader reads them. They are not controls. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Top bar */
+.top-bar {
+  color: var(--on-ink);
+  background: var(--ink);
+}
+.top-bar > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 2rem;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 0.25rem 1.25rem;
+}
+.top-bar a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--on-ink-soft);
+  text-decoration: none;
+}
+.top-bar a:hover,
+.top-bar a[aria-current] {
+  color: var(--on-ink);
+}
+.top-bar a:focus-visible {
+  outline-color: var(--focus-on-ink);
+  outline-offset: -2px;
+}
+.top-bar .brand {
+  gap: 0.6rem;
+  color: var(--on-ink);
+  font-weight: 700;
+}
+.brand svg {
+  width: 1.9rem;
+}
+.top-bar ul {
+  display: flex;
+  gap: 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+.top-bar li a {
+  border-block: 3px solid transparent;
+}
+.top-bar li a[aria-current] {
+  border-bottom-color: var(--focus-on-ink);
+  font-weight: 600;
+}
+
+/* Layout */
+main {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+.page-head {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 2rem;
+}
+.stack {
+  display: grid;
+  gap: 2.5rem;
+}
+.stack > *,
+.split > * {
+  min-width: 0;
+}
+.block {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+  min-width: 0;
+}
+.split {
+  display: grid;
+  gap: 2.5rem;
+  align-items: start;
+}
+@media (min-width: 52rem) {
+  .split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.panel {
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.hint {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+.hint ul {
+  padding-left: 1.2rem;
+}
+
+/* Buttons, and links that look like buttons */
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: start;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.1rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--on-ink);
+  text-decoration: none;
+  background: var(--action);
+  border: 1px solid var(--action);
+  border-radius: 6px;
+  cursor: pointer;
+}
+button:hover:not(:disabled),
+.button:hover {
+  background: var(--action-strong);
+}
+button.quiet,
+.button.quiet {
+  color: var(--action);
+  background: transparent;
+}
+button.quiet:hover:not(:disabled),
+.button.quiet:hover {
+  background: var(--action-wash);
+}
+button:disabled {
+  color: var(--disabled-ink);
+  background: var(--disabled);
+  border: 1px dashed var(--field-line);
+  cursor: not-allowed;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Lists, chips, tags and messages */
+.list,
+.chips {
+  padding: 0;
+  list-style: none;
+}
+.list {
+  border-top: 1px solid var(--line);
+}
+.list > li {
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
+.row > a {
+  flex: 1 1 10rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.chip,
+.chips li {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 2rem;
+  padding: 0.15rem 0.7rem;
+  overflow-wrap: anywhere;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.chips button {
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  margin: -0.15rem -0.6rem -0.15rem 0.2rem;
+  padding: 0;
+  color: var(--ink-soft);
+  background: none;
+  border: 0;
+  border-radius: 999px;
+}
+.chips button:hover:not(:disabled) {
+  color: var(--red);
+  background: none;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--tone, var(--ink));
+  background: var(--wash, var(--disabled));
+  border-radius: 4px;
+}
+.state {
+  padding: 0.75rem 0;
+  color: var(--ink-soft);
+}
+.note {
+  padding: 0.75rem 1rem;
+  overflow-wrap: anywhere;
+  background: var(--wash, var(--amber-wash));
+  border-radius: 6px;
+}
+.error-box {
+  display: grid;
+  gap: 0.6rem;
+  color: var(--red);
+}
+
+/* Settings table */
+.table-scroll {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 0.55rem 0.9rem 0.55rem 0;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+tbody th {
+  font-weight: 400;
+}
+tbody code {
+  overflow-wrap: normal;
+}
+.cell-missing {
+  color: var(--red);
+  font-weight: 600;
+}

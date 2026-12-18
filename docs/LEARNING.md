@@ -216,3 +216,22 @@ When a team ships with a known High problem, the app records it as debt with an 
    Anyone can send a request without using the page, and the computer's clock can be wrong. The check in the browser saves the user a mistake. The check on the server is the actual rule.
 2. *What could make a checking tool dangerous, even if its scan is correct?*
    Saying "Safe" about something it never looked at. Two examples came up here: pasted code that was never added to the list, and two files with the same name, where one replaced the other. Both would have been skipped silently. Now pasted code is always included, and the form says when a file was replaced.
+
+## UI redesign: five verdicts and clearer screens
+
+**What it does:** the verdict has five states instead of three, the Result page shows each of the three checks on its own, and the first run is guided in two steps. The older notes above say "Released with debt"; that is now "Passed with notes".
+
+**How it works, simply:**
+- **One path to the verdict:** `checkResults` gives each check a status (failed, skipped, notes or passed). `decideVerdict` reads only those three statuses and returns the first rule that matches: Blocked, Blocked by debt, Incomplete, Passed with notes, Safe. The cards on the page use the same statuses, so they can't disagree with the verdict.
+- **Safe has to be earned:** it is the last rule, reached only when all three checks ran and found nothing.
+- **Mark as expected (D35):** for Medium and Low findings only. The project remembers the finding's fingerprint, so later checks know it too. It can be undone.
+- **Same shape, many uses:** `VerdictBanner`, `CheckCard`, `FindingRow` and `EnvForm` each do one job. Colours are CSS variables in one file, so a status looks the same everywhere.
+- **Errors at the right time:** `useFieldErrors` shows a field's error after the user leaves it or submits, then moves to the first one.
+- **Works without a mouse:** the drop area is a label around a real file input, so the keyboard and screen readers can use it.
+
+**Interview questions**
+
+1. *Why is "Incomplete" checked before "Passed with notes", but after "Blocked"?*
+   "Passed" would be a false claim when the secret scan never ran, so Incomplete must win over it. But if a required setting is missing, the release is blocked whether or not code was uploaded. Showing Incomplete there would hide the more serious answer.
+2. *Could "Mark as expected" be used to hide a real problem?*
+   Not one that blocks. The server refuses it for Critical and High, and checks the severity again each time it applies a stored mark. For Medium and Low it is a person's judgement: the finding stays on the page with an "Expected" label, is counted on its card, and can be undone.

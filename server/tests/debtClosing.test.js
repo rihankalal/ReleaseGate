@@ -235,7 +235,7 @@ describe('a failure between writes blocks (D32)', () => {
 
   it.each([
     ['closing the debt', Debt, 'updateOne', 'open'],
-    ['saving the final verdict', Check, 'findByIdAndUpdate', 'closed'],
+    ['saving the final verdict', Check, 'findOneAndUpdate', 'closed'],
   ])('failing while %s leaves the check blocked; running it again recovers', async (_, model, method, status) => {
     vi.spyOn(model, method).mockRejectedValueOnce(new Error('lost'));
 

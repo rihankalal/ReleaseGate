@@ -1,6 +1,6 @@
 # ReleaseGate
 
-ReleaseGate checks a release before it goes live and gives one verdict: **Blocked**, **Released with debt** or **Safe**.
+ReleaseGate checks a release before it goes live and gives one clear verdict, from **Blocked** to **Safe**.
 
 It is for students and small teams with no DevOps or security person. Two mistakes slip through most often: a secret left in the code, and a setting that exists in development but is missing in production. Teams also release with known problems, promise to fix them later, and forget. ReleaseGate keeps track of that promise.
 
@@ -20,13 +20,17 @@ It is for students and small teams with no DevOps or security person. Two mistak
 
 | Verdict | When |
 |---|---|
-| Blocked | A Critical or High problem is not covered by open debt, or any debt is overdue |
-| Released with debt | Nothing blocks, but some debt is still open |
-| Safe | No blocking problems and no open debt |
+| Blocked | A Critical or High problem has not been overridden |
+| Blocked by debt | An overridden problem passed its due date |
+| Incomplete | A check was skipped, because no code was uploaded |
+| Passed with notes | Only Medium or Low problems, or overrides that are still open |
+| Safe | All three checks ran and found nothing |
 
-| Released with debt | Debt and history |
+The first row that matches is the verdict. A Medium or Low problem that is there on purpose can be marked as expected, and later checks remember it.
+
+| Passed with notes | Debt and history |
 |---|---|
-| ![Released with debt](docs/screenshots/result-debt.png) | ![An overdue debt and past checks](docs/screenshots/debt.png) |
+| ![A release that passed with one open debt](docs/screenshots/result-notes.png) | ![An overdue debt and past checks](docs/screenshots/debt.png) |
 
 ## Run it
 
@@ -73,11 +77,20 @@ The ports are 5180 (client), 4000 (server) and 27018 (MongoDB).
 
 ## Try it in two minutes
 
-1. Open **Demo project** and run a check from Development to Production. It is **Blocked** by overdue debt.
-2. Save Production again with `API_URL=x` and `DB_URL=x`, then run the check again. The debt closes and the verdict is **Safe**.
-3. Paste some code containing a password, such as `password = "..."` with a made-up value, and run a check. It is **Blocked**. Override it with an owner, a reason and a date to get **Released with debt**.
+1. Open **Demo project** and run a check from Development to Production. It is **Blocked by debt**: a promised fix is overdue.
+2. Under **Environments**, save Production again with `API_URL=x` and `DB_URL=x`. Run the check again with any harmless code file. The debt closes and the verdict is **Safe**. Without a code file it is **Incomplete**.
+3. Paste some code containing a password, such as `password = "..."` with a made-up value, and run a check. It is **Blocked**. Override it with an owner, a reason and a date to get **Passed with notes**.
 
 ![The project screen](docs/screenshots/project.png)
+
+## The redesign, before and after
+
+The first version said **Safe** even when no code had been scanned. The redesign gives that its own verdict, shows each of the three checks, and guides the first run.
+
+| Before | After |
+|---|---|
+| ![Before: Safe, although no code was scanned](docs/screenshots/before/result.png) | ![After: Incomplete, with a card for each check](docs/screenshots/result-incomplete.png) |
+| ![Before: the project screen](docs/screenshots/before/project.png) | ![After: the first run in two steps](docs/screenshots/first-run.png) |
 
 ## Test it
 
@@ -112,6 +125,7 @@ code files as text              secretScan, envDrift, verdict        checks, deb
 | `GET /api/projects/:id/debts` | Open, overdue and closed debt |
 | `GET /api/checks/:id` | One check |
 | `POST /api/checks/:id/overrides` | Override a High problem |
+| `PUT /api/checks/:id/findings/:findingId/expected` | Mark a Medium or Low problem as expected, or undo it |
 
 More detail: [spec and decisions](docs/SPEC.md), [design](docs/DESIGN.md).
 
@@ -124,4 +138,4 @@ More detail: [spec and decisions](docs/SPEC.md), [design](docs/DESIGN.md).
 
 ## AI tools
 
-Code0 was used for the requirements, the design, the setup and the first four build steps: projects, the secret scan, environments, and checks with verdicts. Its allowance then ran out. Overrides and release debt, the React screens, system testing and this README were done with another AI coding tool. The full record is in [docs/CODE0_LOG.md](docs/CODE0_LOG.md).
+Code0 was used for the requirements, the design, the setup and the first four build steps: projects, the secret scan, environments, and checks with verdicts. Its allowance then ran out. Overrides and release debt, the React screens and their redesign, system testing and this README were done with another AI coding tool. The full record is in [docs/CODE0_LOG.md](docs/CODE0_LOG.md).

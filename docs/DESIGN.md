@@ -1,6 +1,6 @@
 # ReleaseGate: design
 
-Phase 2. Written 18 Dec 2026. Decisions `D1`–`D33` are in `SPEC.md` → "Clarifications, risks and edge cases". Criteria `AC-n` are in `TEST_PLAN.md`.
+Phase 2. Written 18 Dec 2026. Decisions `D1`–`D35` are in `SPEC.md` → "Clarifications, risks and edge cases". Criteria `AC-n` are in `TEST_PLAN.md`.
 
 Status: approved 18 Dec 2026, with the user's changes D22–D27. The explanation gate was dropped at the user's request.
 
@@ -28,17 +28,17 @@ There are three layers, and each has one job:
 
 | Collection | Fields | Notes |
 |---|---|---|
-| `projects` | `name`, `nameKey`, `settings [{ name, required }]` | `nameKey` is the name lowercased, trimmed, with spaces collapsed. A unique index on it gives 409 for duplicates (D13). |
+| `projects` | `name`, `nameKey`, `settings [{ name, required }]`, `expectedFingerprints [text]` | `nameKey` is the name lowercased, trimmed, with spaces collapsed. A unique index on it gives 409 for duplicates (D13). |
 | `environments` | `projectId`, `name`, `nameKey`, `keys [{ name, isBlank }]` | `nameKey` is the name lowercased, trimmed, with spaces collapsed. Unique on `projectId + nameKey`, so names are case-insensitive and `name` keeps the typed form for display (D30). A PUT **updates in place**, so the id never changes. Env fingerprints use the id. Keys are stored with `strict: 'throw'`: any field other than `name` and `isBlank` is refused. |
-| `checks` | `projectId`, `sourceEnvId`, `targetEnvId`, `filesChecked [names]`, `filesRemoved [names]`, `findings [...]`, `score`, `verdict`, `blockingReasons [text]`, `createdAt` | Findings are stored inside the check, so each finding has its own `_id` that an override points to. |
+| `checks` | `projectId`, `sourceEnvId`, `targetEnvId`, `filesChecked [names]`, `filesRemoved [names]`, `findings [...]`, `score`, `debtCounts { open, overdue }`, `verdict`, `blockingReasons [text]`, `createdAt` | Findings are stored inside the check, so each finding has its own `_id` that an override points to. |
 | `debts` | `projectId`, `checkId`, `findingType`, `fingerprint`, `location`, `severity`, `owner`, `reason`, `dueDate`, `status`, `closeReason`, `closedAt` | `status` is `open` or `closed`. `dueDate` is a `"YYYY-MM-DD"` string. A unique index on `projectId + fingerprint`, limited to open debts, enforces "cannot override again" (AC-36). |
 
 **One finding**
 
-- Secret: `{ _id, kind: "secret", type, severity, file, line, masked, fingerprint, fix, covered }`
-- Env: `{ _id, kind: "env", type, severity, setting, fingerprint, fix, covered }`
+- Secret: `{ _id, kind: "secret", type, severity, file, line, masked, fingerprint, fix, covered, expected }`
+- Env: `{ _id, kind: "env", type, severity, setting, fingerprint, fix, covered, expected }`
 
-`fix` is fixed advice text looked up from the type. `covered` means open debt matches this finding's fingerprint and the finding is not Critical. Neither holds user data (D27). The finding sub-schema uses `strict: 'throw'`, so an unexpected field (such as a raw value) fails the save instead of being dropped quietly.
+`fix` is fixed advice text looked up from the type. `covered` means open debt matches this finding's fingerprint and the finding is not Critical. `expected` means the project has marked this Medium or Low finding as expected (D35). None of them holds user data (D27). The finding sub-schema uses `strict: 'throw'`, so an unexpected field (such as a raw value) fails the save instead of being dropped quietly.
 
 **Debt `location`**
 
@@ -78,17 +78,28 @@ Each setting gives at most one finding, at its highest severity (D29). A setting
 
 ### `score(findings)`
 
-Adds 40 / 25 / 10 / 3 for each finding, capped at 100. Covered findings still count: the score describes risk, not debt.
+Adds 40 / 25 / 10 / 3 for each finding, capped at 100. Covered findings still count: the score describes risk, not debt. Expected findings do not count (D35).
 
-### `verdict(findings, openDebts, today)` returns `{ verdict, blockingReasons }`
+### The verdict (D34)
 
-Checked in order:
+Three small pure functions in `verdict.js`:
 
-1. Any Critical or High finding with `covered = false`, or any open debt with `dueDate < today` → **Blocked**.
-2. Otherwise, any open debt → **Released with debt**.
-3. Otherwise → **Safe**.
+1. `checkResults({ findings, filesChecked, debtCounts })` gives the status and count of each check: `secretScan`, `envDrift` and `releaseDebt`. A status is `failed`, `skipped`, `notes` or `passed`.
+2. `decideVerdict(results)` turns the three statuses into one verdict. The first rule that matches wins:
 
-`blockingReasons` is a list so the Result screen can show why without working it out again. Values are `blocked`, `released_with_debt` and `safe`. The reasons are:
+   | Rule | Verdict |
+   |---|---|
+   | Secret scan or env drift failed | `blocked` |
+   | Release debt failed (something is overdue) | `blocked_by_debt` |
+   | Any check was skipped | `incomplete` |
+   | Any check has notes | `passed_with_notes` |
+   | All three passed | `safe` |
+
+3. `judge(check, openDebts, today)` puts it together: `score`, `debtCounts`, `verdict` and `blockingReasons`.
+
+The API adds `results` to each check when it is read, so the three cards and the verdict always come from the same function.
+
+`blockingReasons` is a list so the Result screen can show why without working it out again. The reasons are:
 
 - A secret: "AWS access key ID in app.js line 4".
 - An env problem: "DB_URL is missing or blank in the target".
@@ -97,6 +108,10 @@ Checked in order:
 ### `markCovered(findings, openDebts)`
 
 Returns new finding objects with `covered = true` when an open debt has the same fingerprint **and the finding is not Critical**. Critical can never be overridden (AC-31), so it is never covered and always blocks, even if a debt with its fingerprint somehow exists.
+
+### `markExpected(findings, expectedFingerprints)`
+
+Returns new finding objects with `expected = true` when the project has marked that fingerprint **and the finding is Medium or Low** (D35). So a stored fingerprint can never hide a problem that blocks.
 
 ### `isDueDateAllowed(dueDate, today)`
 
@@ -191,7 +206,15 @@ Request: `POST /api/checks/:id/overrides` with `{ findingId, owner, reason, dueD
 2. **Create the debt.** Copy the finding's type, fingerprint and severity. For a secret, the location lists every finding on this check with the same fingerprint (D22). For an env problem, it is the target and setting.
 3. **Work out this check's verdict again.** Mark the matching findings covered, reload the open debts and call `verdict()`. Save and return 201 with the updated check and the new debt (D2, AC-37).
 
-### Flow D: Read
+### Flow D: Mark a finding as expected (D35)
+
+Request: `PUT /api/checks/:id/findings/:findingId/expected` with `{ expected: true }`, or `false` to undo.
+
+1. **Validate:** the same first three checks as an override: the check exists, is the latest and is finished, and has this finding. A Critical or High finding is refused (400).
+2. **Remember it.** Add the fingerprint to the project, or remove it.
+3. **Work out this check's verdict again** and return the check. Sending the same request twice changes nothing more.
+
+### Flow E: Read
 
 - `GET /api/projects` and `GET /api/projects/:id` (with environments: names and `isBlank` only, D9).
 - `GET /api/projects/:id/checks`: history, newest first.
@@ -221,8 +244,9 @@ One error class carries `status`, `message` and `field`. One error middleware tu
 | Route | Screen | Main job |
 |---|---|---|
 | `/` | Projects | List and create projects |
-| `/projects/:id` | Project | Paste or upload a `.env` per environment; mark settings required or optional; run a check (source, target, files, removed files) |
-| `/checks/:id` | Result | Verdict, reasons, score, findings with masked previews, override form on uncovered High findings |
+| `/projects/:id` | Project (Checks) | 1. Add environments, until there are two. 2. Run a check (source, target, files, removed files) |
+| `/projects/:id/environments` | Environments | Add or replace an environment from a `.env`; mark settings required or optional |
+| `/checks/:id` | Result | Verdict, reasons and score; a card for each of the three checks; findings with masked previews; Override on uncovered High findings, Mark as expected on Medium and Low |
 | `/projects/:id/debts` | Debt and history | Open, overdue and closed debt; check history |
 
 - Pages are switched with `react-router`.
@@ -230,7 +254,12 @@ One error class carries `status`, `message` and `field`. One error middleware tu
 - Every screen has loading, empty and error states (AC-54).
 - Uploaded files are read in the browser and sent as text (AC-56). A browser gives only a file's own name, so the form says when a file replaces another with the same name. Pasted code is checked even if it was not added to the list first. Both stop a file being missed without the user knowing.
 - The check form lists the files that open secret debt is waiting on (D22, D33), so the user knows what to include to close it.
-- Override is offered only on the latest check. An older check links to the latest one (D11).
+- **Top bar:** Checks, Debt and Environments for the project on screen. A check's address has only its own id, so the Result page tells the bar which project it belongs to.
+- **Colours** are in `styles/tokens.css` only. Red, amber, green and grey each have one meaning, and every status also has a word or an icon, so colour is never the only sign.
+- **Form errors** show next to the field once the user leaves it or submits. The error takes the hint's place, so the page does not move under the mouse.
+- **File limits** are checked in the browser too, so a file that is too big is named before anything is sent. The server's check is still the rule.
+- **Screen readers:** focus moves to the verdict when a result opens. After an override or an expected mark, the new verdict is announced.
+- Override and Mark as expected are offered only on the latest check. An older check links to the latest one (D11).
 
 ## 7. Database and tests
 
@@ -265,5 +294,6 @@ There are no transactions: a single MongoDB container is not a replica set, and 
 **Two requests at once:**
 
 - Two overrides of one problem: the unique index on open debts lets only one through. The other gets 409.
+- An override and an expected mark on one check: each save needs the version of the check it started from (`__v`). The slower one starts again from what the other saved, so neither is lost. After five tries it gives 409.
 - A debt gains a file (D33) while another check is closing it: the close only applies if the number of files has not changed, so the debt stays open. The final verdict is read from the database, so it counts that debt.
 - A check that closes nothing reads the open debts just before it is saved. If another check closes one of them in that instant, the saved verdict can still count it as open. The next check corrects this. Accepted as a known limitation.

@@ -1,16 +1,20 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../api/client.js';
+import { useFieldErrors } from '../hooks/useFieldErrors.js';
 import { useSubmit } from '../hooks/useLoad.js';
-import { mergeFiles, readRemovedFiles } from '../utils/checkFiles.js';
-import { Empty, ErrorBox, Field } from './States.jsx';
+import { addFiles, readRemovedFiles } from '../utils/checkFiles.js';
+import { count } from '../utils/labels.js';
+import { FilePicker, NO_PASTE } from './FilePicker.jsx';
+import { ErrorBox, Field, RequiredHint } from './States.jsx';
 
-function EnvironmentSelect({ label, environments, value, onChange }) {
+function EnvironmentSelect({ label, hint, environments, value, error, onChange, onBlur }) {
+  const none = environments.length === 0;
   return (
-    <Field label={label}>
+    <Field label={label} hint={hint} error={error} required>
       {(props) => (
-        <select {...props} value={value} required onChange={(e) => onChange(e.target.value)}>
-          <option value="">Choose…</option>
+        <select {...props} value={value} disabled={none} onBlur={onBlur} onChange={(e) => onChange(e.target.value)}>
+          <option value="">{none ? 'Save an environment first' : 'Choose…'}</option>
           {environments.map((env) => (
             <option key={env.id} value={env.id}>
               {env.name}
@@ -22,157 +26,101 @@ function EnvironmentSelect({ label, environments, value, onChange }) {
   );
 }
 
-async function readText(file) {
-  try {
-    return await file.text();
-  } catch {
-    throw new Error(`Could not read ${file.name}, so no files were added. Choose them again.`);
-  }
+function DebtFiles({ names }) {
+  if (names.length === 0) return null;
+  return (
+    <p className="note">
+      Open debt is waiting on these files. Include them all, or list them as deleted, to close it:{' '}
+      <code>{names.join(', ')}</code>
+    </p>
+  );
 }
 
-const NO_PASTE = Object.freeze({ name: '', content: '' });
-
-/** Code files for the check, uploaded or pasted. Files are read in the browser (AC-56). */
-function FilePicker({ files, onChange, paste, onPaste }) {
-  const [replaced, setReplaced] = useState([]);
-  const reading = useSubmit();
-  const { name, content } = paste;
-
-  // A browser gives only a file's own name, so index.js from two folders looks like one file.
-  const add = (added) => {
-    const names = added.map((file) => file.name);
-    setReplaced(files.map((file) => file.name).filter((existing) => names.includes(existing)));
-    onChange(mergeFiles(files, added));
+function problemsWith({ sourceEnvId, targetEnvId, paste }) {
+  return {
+    source: sourceEnvId ? null : 'Choose where the release comes from.',
+    target: !targetEnvId
+      ? 'Choose where you are releasing to.'
+      : targetEnvId === sourceEnvId
+        ? 'Choose a different environment from the first one.'
+        : null,
+    paste: paste.content !== '' && paste.name.trim() === '' ? 'Give the pasted code a file name.' : null,
   };
-
-  const upload = (event) => {
-    const input = event.target;
-    const chosen = [...input.files];
-    input.value = '';
-    reading.run(async () => {
-      // Code files are sent to the server, so a .env file must not go this way.
-      if (chosen.some((file) => /^\.env/i.test(file.name))) {
-        throw new Error('Add .env files under "Save an environment", where their values stay in your browser.');
-      }
-      add(await Promise.all(chosen.map(async (file) => ({ name: file.name, content: await readText(file) }))));
-    });
-  };
-  const addPasted = () => {
-    add([{ name: name.trim(), content }]);
-    onPaste(NO_PASTE);
-  };
-
-  return (
-    <fieldset>
-      <legend>Code files</legend>
-      <Field label="Upload files" hint="Up to 20 files, 200 KB each, 1 MB in total">
-        {(props) => <input {...props} type="file" multiple onChange={upload} />}
-      </Field>
-      <ErrorBox error={reading.error} />
-      <details>
-        <summary>Paste code instead</summary>
-        <Field label="File name">
-          {(props) => (
-            <input
-              {...props}
-              value={name}
-              maxLength={200}
-              placeholder="src/app.js"
-              onChange={(e) => onPaste({ name: e.target.value, content })}
-            />
-          )}
-        </Field>
-        <Field label="Code">
-          {(props) => (
-            <textarea {...props} rows={6} value={content} spellCheck={false} onChange={(e) => onPaste({ name, content: e.target.value })} />
-          )}
-        </Field>
-        <button type="button" className="quiet" disabled={!name.trim() || !content} onClick={addPasted}>
-          Add another file
-        </button>
-      </details>
-      {replaced.length > 0 && (
-        <p className="note" role="status">
-          Replaced <code>{replaced.join(', ')}</code>. If these are different files with the same name, paste one of them
-          with its folder in the name.
-        </p>
-      )}
-      {files.length > 0 && (
-        <ul className="chips" aria-label="Files in this check">
-          {files.map((file) => (
-            <li key={file.name}>
-              <code>{file.name}</code>
-              <button
-                type="button"
-                aria-label={`Take ${file.name} out of this check`}
-                onClick={() => onChange(files.filter((other) => other.name !== file.name))}
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </fieldset>
-  );
 }
 
 /** Runs a check, then opens its result. debtFiles are files that open debt is waiting on. */
 export function CheckForm({ project, debtFiles }) {
   const navigate = useNavigate();
+  const { environments } = project;
   const [sourceEnvId, setSource] = useState('');
   const [targetEnvId, setTarget] = useState('');
   const [files, setFiles] = useState([]);
   const [paste, setPaste] = useState(NO_PASTE);
   const [removedText, setRemovedText] = useState('');
   const { busy, error, run } = useSubmit();
+  const { errorFor, leave, check } = useFieldErrors(problemsWith({ sourceEnvId, targetEnvId, paste }));
 
-  if (project.environments.length < 2) {
-    return <Empty>Save two environments first. A check compares one with the other.</Empty>;
-  }
+  const ready = environments.length >= 2;
+  const nameOf = (id) => environments.find((env) => env.id === id)?.name;
+  const codeFiles = files.length + (paste.content === '' ? 0 : 1);
+  const route =
+    sourceEnvId && targetEnvId ? `${nameOf(sourceEnvId)} → ${nameOf(targetEnvId)}` : 'Choose two environments';
+  const code = codeFiles === 0 ? 'No code: settings only' : count(codeFiles, 'code file');
+  const summary = ready ? `${route}. ${code}.` : 'Save two environments to run a check.';
 
   const submit = (event) => {
     event.preventDefault();
+    if (!check(event.currentTarget)) return;
     run(async () => {
-      const removedFiles = readRemovedFiles(removedText);
       // Pasted code counts even if it was never added to the list, so it can't be missed.
-      if (paste.content !== '' && paste.name.trim() === '') throw new Error('Give the pasted code a file name.');
       const pasted = paste.content === '' ? [] : [{ name: paste.name.trim(), content: paste.content }];
-      const check = await api.runCheck(project.id, {
+      const all = addFiles(files, pasted);
+      if (all.errors.length > 0) throw new Error(all.errors.join(' '));
+      const result = await api.runCheck(project.id, {
         sourceEnvId,
         targetEnvId,
-        files: mergeFiles(files, pasted),
-        removedFiles,
+        files: all.files,
+        removedFiles: readRemovedFiles(removedText),
       });
-      navigate(`/checks/${check.id}`);
+      navigate(`/checks/${result.id}`);
     });
   };
 
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} noValidate>
+      <RequiredHint />
       <div className="columns">
-        <EnvironmentSelect label="Compare from" environments={project.environments} value={sourceEnvId} onChange={setSource} />
-        <EnvironmentSelect label="Releasing to" environments={project.environments} value={targetEnvId} onChange={setTarget} />
+        <EnvironmentSelect
+          label="Compare from"
+          hint="Where the release works now"
+          environments={environments}
+          value={sourceEnvId}
+          error={errorFor('source')}
+          onBlur={() => leave('source')}
+          onChange={setSource}
+        />
+        <EnvironmentSelect
+          label="Releasing to"
+          hint="Where it goes next"
+          environments={environments}
+          value={targetEnvId}
+          error={errorFor('target')}
+          onBlur={() => leave('target')}
+          onChange={setTarget}
+        />
       </div>
-      <FilePicker files={files} onChange={setFiles} paste={paste} onPaste={setPaste} />
-      {debtFiles.length > 0 && (
-        <p className="note">
-          Open debt is waiting on these files. Include them all, or list them as deleted, to close it:{' '}
-          {debtFiles.map((name, index) => (
-            <span key={name}>
-              {index > 0 && ', '}
-              <code>{name}</code>
-            </span>
-          ))}
-        </p>
-      )}
+      <FilePicker files={files} onChange={setFiles} paste={paste} onPaste={setPaste} pasteError={errorFor('paste')} />
+      <DebtFiles names={debtFiles} />
       <Field label="Deleted files" hint="Optional. One file name per line, for files you removed from the project">
         {(props) => <textarea {...props} rows={2} value={removedText} onChange={(e) => setRemovedText(e.target.value)} />}
       </Field>
-      <ErrorBox error={error} />
-      <button type="submit" disabled={busy}>
-        {busy ? 'Checking…' : 'Run check'}
-      </button>
+      <div className="run-bar">
+        <ErrorBox error={error} />
+        <p>{summary}</p>
+        <button type="submit" disabled={busy || !ready}>
+          {busy ? 'Checking…' : 'Run check'}
+        </button>
+      </div>
     </form>
   );
 }

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import { app, cleanFile, expectStandardError, FAKE, googleFile, makeShop } from './shop.js';
+import { Check } from '../src/models/Check.js';
 import { Debt } from '../src/models/Debt.js';
 import { todayIST } from '../src/services/clock.js';
 
@@ -64,6 +65,28 @@ describe('marking a finding as expected (AC-74, D35)', () => {
     await mark(check.id, check.findings[0].id);
     const other = await prodToDev({ ...scanned, targetEnvId: staging.id });
     expect(other.findings[0]).toMatchObject({ setting: 'DB_URL', expected: false });
+  });
+
+  it('an override saved at the same moment is not lost', async () => {
+    const staging = await shop.putEnv('Staging', { API_KEY: false, EXTRA: false });
+    const check = await shop.check({ sourceEnvId: shop.dev.id, targetEnvId: staging.id, ...scanned });
+    const high = check.findings.find((finding) => finding.severity === 'high');
+    const low = check.findings.find((finding) => finding.severity === 'low');
+    const override = { findingId: high.id, owner: 'Asha', reason: 'Not ready', dueDate: todayIST() };
+    // The mark has read the check and its debts. Just before it saves, the override goes through.
+    const save = Check.findOneAndUpdate.bind(Check);
+    vi.spyOn(Check, 'findOneAndUpdate').mockImplementationOnce(async (...args) => {
+      await request(app).post(`/api/checks/${check.id}/overrides`).send(override).expect(201);
+      return save(...args);
+    });
+
+    const res = await mark(check.id, low.id);
+
+    expect(res.status).toBe(200);
+    expect(res.body.verdict).toBe('passed_with_notes');
+    const marks = Object.fromEntries(res.body.findings.map((finding) => [finding.severity, finding]));
+    expect(marks.high.covered).toBe(true);
+    expect(marks.low.expected).toBe(true);
   });
 
   it('is still incomplete when no code was scanned', async () => {

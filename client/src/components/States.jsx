@@ -17,7 +17,7 @@ export function Empty({ children }) {
 export function ErrorBox({ error, onRetry }) {
   if (!error) return null;
   return (
-    <div className="error-box" role="alert">
+    <div className="note tone-red error-box" role="alert">
       <p>{error.message}</p>
       {onRetry && (
         <button type="button" className="quiet" onClick={onRetry}>
@@ -28,19 +28,45 @@ export function ErrorBox({ error, onRetry }) {
   );
 }
 
-/** A labelled input. children is a function that gets the props linking it to its label and hint. */
-export function Field({ label, hint, children }) {
+/**
+ * A labelled input with its hint. An error takes the hint's place: if it were added below, leaving a
+ * field by clicking a button would move the button, and the click would be lost.
+ * children is a function that gets the props linking the input to them.
+ */
+export function Field({ label, hint, error, required = false, children }) {
   const id = useId();
-  const hintId = `${id}-hint`;
+  const messageId = `${id}-message`;
+  const message = error ?? hint;
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
-      {children({ id, 'aria-describedby': hint ? hintId : undefined })}
-      {hint && (
-        <p className="hint" id={hintId}>
-          {hint}
+      <label htmlFor={id}>
+        {label}
+        {required && (
+          <span className="required" aria-hidden="true">
+            {' '}
+            *
+          </span>
+        )}
+      </label>
+      {children({
+        id,
+        'aria-describedby': message ? messageId : undefined,
+        'aria-required': required || undefined,
+        'aria-invalid': error ? true : undefined,
+      })}
+      {message && (
+        <p className={error ? 'field-error' : 'hint'} id={messageId}>
+          {message}
         </p>
       )}
     </div>
+  );
+}
+
+export function RequiredHint() {
+  return (
+    <p className="hint">
+      <span className="required">*</span> Required
+    </p>
   );
 }

@@ -16,12 +16,6 @@ const FINDING_LABELS = Object.freeze({
 
 export const findingLabel = (type) => FINDING_LABELS[type] ?? type;
 
-export const VERDICT_LABELS = Object.freeze({
-  blocked: 'Blocked',
-  released_with_debt: 'Released with debt',
-  safe: 'Safe',
-});
-
 export const CLOSE_REASON_LABELS = Object.freeze({
   fixed: 'Fixed',
   file_removed: 'File removed',
