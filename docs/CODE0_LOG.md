@@ -127,6 +127,16 @@ Fill in one entry straight after each task. Choose the best 3-5 for the README. 
   own database.
 - **Commit:** 2663c60 to f8f0245
 
+## What I checked by hand in the finished app
+
+These checks were on screens built with another AI coding tool, not Code0.
+
+- I loaded the demo data and used the app in my browser.
+- I found the gate drawing overlapping the panel on a Safe result and reported it
+  with a screenshot. It was fixed.
+- I reviewed the screens and listed 14 changes, then 6 more, covering the first
+  run, contrast, keyboard focus, phone width and the debt page.
+
 ## Short facts (added after each part)
 
 - 18 Dec 2026, Phase 2: working style changed to save time. Explanation gates dropped, including Flow B. Phase 2 marked done.
