@@ -11,7 +11,7 @@ The user is short on time.
 - **No explanation gates.** Skip the "explain it back" questions and gates.
 - **Kept gates:** test, fix and retest. From 18 Dec 2026 the user no longer approves each plan: work goes ahead, and stops only before deleting something or when stuck.
 - **After each part:**
-  - Add a short note to `docs/LEARNING.md`: what the part does, how it works in simple words, and two interview questions with answers. The user studies these after the build.
+  - Add a short note to `docs/LEARNING.md`: what the part does and how it works in simple words.
   - Add 2–3 lines of facts to the end of `docs/CODE0_LOG.md`. The user writes the full entries; never overwrite them.
 - **Plan checks list only commands that finish** (tests, builds, `curl`, `git status`). Never list dev servers (`npm run dev`): they never exit, so the check times out. The user starts and checks dev servers by hand.
 
