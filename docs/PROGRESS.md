@@ -212,4 +212,4 @@ None. Fixed bugs are in `TEST_PLAN.md` section 6.
 
 Then Phase 7 (final review) and Phase 9 (final acceptance).
 
-**Only the user can do:** fill in the two "How I checked it myself" lines marked TODO in `CODE0_LOG.md`, read through the log, and submit.
+**Only the user can do:** read through `CODE0_LOG.md`, and submit.

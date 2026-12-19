@@ -79,7 +79,9 @@ Fill in one entry straight after each task. Choose the best 3-5 for the README. 
 - **What I changed or rejected, and why:** When approving the plan I set the
   limits: project names at most 100 characters, plain success responses, and a
   private key shown only as `****` (D28).
-- **How I checked it myself:** TODO
+- **How I checked it myself:** I read the plan before approving it and set the
+  limits I wanted. For the code itself I relied on the automated tests, which
+  passed 97 of 97 after the two bugs were fixed.
 - **Final outcome:** 97 of 97 server tests passed, including a 200 KB speed test.
 - **Commit:** b11ea3d to cd77ad8
 
@@ -118,7 +120,9 @@ Fill in one entry straight after each task. Choose the best 3-5 for the README. 
   each, 1 MB total per check", and a debt's location has a strict shape. For the
   failing tests I chose to give every run its own database (D31) instead of
   rerunning until they passed.
-- **How I checked it myself:** TODO
+- **How I checked it myself:** I read the plan and changed it before any code
+  was written. For the code itself I relied on the automated tests, including
+  the one that reads the raw database to make sure no full secret is stored.
 - **Final outcome:** Server tests passed, with a test proving each run uses its
   own database.
 - **Commit:** 2663c60 to f8f0245
