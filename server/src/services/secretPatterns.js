@@ -76,9 +76,30 @@ function isNamedSecret(match) {
   const { name, value } = match.groups;
   if (!SECRET_NAME.test(name) || value.length < MIN_NAMED_SECRET_LENGTH) return false;
   if (DESCRIBING_NAME.test(name) || /(?:name|url|uri)$/i.test(name)) return false;
-  if (/\s|\$\{|:\/\/|your|example|changeme|xxxx|^<.*>$/i.test(value)) return false;
-  return /[A-Za-z]/.test(value) && /[0-9]/.test(value);
+  if (NOT_A_KEY.test(value) || !/[A-Za-z]/.test(value)) return false;
+  return /[0-9]/.test(value) || OWN_SECRET_NAME.test(name);
 }
+
+// Text that shows a value is a placeholder, a reference or a URL.
+const NOT_A_KEY = /\s|\$\{|:\/\/|your|example|changeme|xxxx|^<.*>$/i;
+// Names of secrets a team makes up itself, which may hold no digit.
+const OWN_SECRET_NAME = /(?:(?:jwt|session|client|app|cookie|auth)[_-]?secret|^secret)(?:[_-]?key)?$/i;
+
+const MIN_FALLBACK_LENGTH = 6;
+
+/** A literal that stands in when an environment variable is not set. */
+function isFallbackFor(namePattern) {
+  return (match) => {
+    const { name, value } = match.groups;
+    if (!namePattern.test(name) || /(?:url|uri|path|name|file|id|header|prefix|ttl|expiry|expires_in)$/i.test(name)) return false;
+    return value.length >= MIN_FALLBACK_LENGTH && !NOT_A_KEY.test(value) && !PASSWORD_PLACEHOLDERS.has(value.toLowerCase());
+  };
+}
+
+const ENV_FALLBACK =
+  /process\.env(?:\.|\[["'])(?<name>[A-Za-z0-9_]{1,100})(?:["']\])?[ \t]*(?:\|\||\?\?)[ \t]*(?<quote>["'`])(?<value>[^\n"'`]*)\k<quote>/dg;
+
+const isBearerToken = (match) => /[0-9]/.test(match.groups.value) && /[A-Za-z]/.test(match.groups.value);
 
 // Files where a value is normally written without quotes.
 const CONFIG_FILE = /(?:\.(?:ya?ml|properties|ini|conf|cfg|toml|sh)|(?:^|[\\/])Dockerfile)$/i;
@@ -175,6 +196,38 @@ export const SECRET_PATTERNS = Object.freeze([
     mask: MASK.STARS,
     accept: isUnquotedPassword,
     fix: PASSWORD_FIX,
+  },
+  {
+    type: 'hardcoded_password',
+    severity: SEVERITY.HIGH,
+    regex: ENV_FALLBACK,
+    mask: MASK.STARS,
+    accept: isFallbackFor(PASSWORD_NAME),
+    fix: PASSWORD_FIX,
+  },
+  {
+    type: 'hardcoded_secret',
+    severity: SEVERITY.HIGH,
+    regex: ENV_FALLBACK,
+    mask: MASK.STARS,
+    accept: isFallbackFor(/secret|token|api[_-]?key|access[_-]?key|private[_-]?key/i),
+    fix: 'A real key stands in when the environment variable is missing. Remove the fallback and stop the app if the variable is not set.',
+  },
+  {
+    type: 'hardcoded_secret',
+    severity: SEVERITY.HIGH,
+    regex:
+      /(?<![A-Za-z0-9_$])jwt\.(?:sign|verify)\([ \t]*(?:\{[^{}\n]{0,200}\}|[\w.$]{1,100})[ \t]*,[ \t]*(?<quote>["'`])(?<value>[^\n"'`$]{1,200})\k<quote>/dg,
+    mask: MASK.STARS,
+    fix: 'The token signing key is written in the code. Change it, and read it from an environment variable.',
+  },
+  {
+    type: 'hardcoded_secret',
+    severity: SEVERITY.MEDIUM,
+    regex: /(?<![A-Za-z0-9])Bearer (?<value>[A-Za-z0-9._~+/=-]{20,500})/dg,
+    mask: MASK.STARS,
+    accept: isBearerToken,
+    fix: 'A token is written into a request header. Read it from an environment variable, and replace it if it is real.',
   },
   {
     type: 'random_string',
