@@ -257,3 +257,8 @@ When a team ships with a known High problem, the app records it as debt with an 
 2. *Page tests and a browser test: why both?*
    Page tests are quick and point at the broken page. The browser test checks what they can't: layout, focus, accessibility and the real server.
 
+**Added after the second review:**
+- **Fallbacks:** `process.env.JWT_SECRET || "abc"` puts a real key in the code, and the app runs with it without anyone noticing.
+- **False alarms matter:** the scan flagged its own label `'Hardcoded password'`. A test now scans the app's own source and expects nothing.
+- **Saved text:** names and reasons are stored, so they are scanned first and refused if they hold a secret.
+

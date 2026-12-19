@@ -8,7 +8,7 @@ It is for students and small teams with no DevOps or security person. Two mistak
 
 ## What it does
 
-1. **Secret scan:** finds API keys, private keys and passwords in uploaded or pasted code, including passwords inside database URLs and config files.
+1. **Secret scan:** finds API keys, private keys and passwords in uploaded or pasted code, including passwords inside database URLs and config files, and fallback values for environment variables.
 2. **Env drift:** finds settings that are required but missing or blank where you are releasing.
 3. **Release debt:** records each accepted problem with an owner, a reason and a due date, and follows it until a later check proves it is fixed.
 
@@ -115,7 +115,7 @@ npm run test:e2e
 
 The browser test needs Google Chrome installed. Run `npm install --prefix e2e` once before it. GitHub runs all three on every push ([workflow](.github/workflows/ci.yml)). Every acceptance criterion and its result is in [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
 
-**Testing summary:** 372 server tests (94% of lines) and 105 client tests (88% of lines) pass. The [browser test](e2e/run.js) walks the main workflow at laptop and phone sizes, with accessibility checks and with the keyboard only. It has not been tried with a real screen reader or outside Chrome.
+**Testing summary:** 406 server tests (94% of lines) and 105 client tests (88% of lines) pass. The [browser test](e2e/run.js) walks the main workflow at laptop and phone sizes, with accessibility checks and with the keyboard only. It has not been tried with a real screen reader or outside Chrome.
 
 ## How it works
 
@@ -149,6 +149,7 @@ More detail: [spec and decisions](docs/SPEC.md), [design](docs/DESIGN.md).
 - It can miss unusual secrets and flag harmless text.
 - It can't tell whether a setting's value is correct, and it checks only what you give it.
 - There is no login, so owner names and deleted files are taken on trust. Requests are limited to 300 a minute from one address.
+- Saved names and reasons are refused only when they hold a secret the scan knows, so don't type secrets into them.
 - A check takes at most 20 files, 200 KB each and 1 MB in total.
 
 ## Future work

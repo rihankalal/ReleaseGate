@@ -58,6 +58,7 @@ An explicit sub-schema with `strict: 'throw'`, not `Mixed`. A validator requires
    - **Critical:** AWS access key ID (`AKIA` + 16), private key block, GitHub token (`ghp_` and similar), Stripe live key (`sk_live_`), Slack token (`xox…`).
    - **Also High (D36):** a password inside a connection URL, and an unquoted password in a config file (YAML, properties, ini, toml, shell, Dockerfile).
    - **Also Medium (D36):** a value written next to a name such as `apiKey`, `token` or `secret`.
+   - **From how it is used (D37):** an environment-variable fallback and a literal jwt key (High), and a Bearer token (Medium). Saved names and reasons are scanned too and refused (D38). The API limits each address and sends security headers.
    - **High:** Google API key (`AIza` + 35). Password: a name such as `password` or `pwd`, then `=` or `:`, then a **quoted literal**, so `process.env.X` is never matched. Empty values and whole-value placeholders, ignoring case, are dropped (D16, D20).
    - **Medium:** a quoted string of 20 or more characters that looks random, judged by a simple randomness score. The threshold is a named constant.
 3. **One finding per piece of text (D18):** each match knows where it starts and ends. If two matches overlap, keep only the more severe one.

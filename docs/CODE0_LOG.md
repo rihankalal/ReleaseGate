@@ -169,3 +169,4 @@ These checks were on screens built with another AI coding tool, not Code0.
   `.env` values now show as dots once the user leaves the box. A browser run using only the keyboard reached every control on every screen.
 - 19 Dec 2026, review fixes: built with another AI coding tool, not Code0. The scan missed a password inside a database URL, among others (D36).
   Also added a linter, a rate limit, page tests, the browser test and CI.
+- 19 Dec 2026, second review: built with another AI coding tool, not Code0. The scan no longer flags the app's own labels, catches fallback and jwt keys, and refuses secrets typed into saved text (D37, D38).

@@ -81,6 +81,10 @@ ReleaseGate checks a release before it goes live. It scans pasted or uploaded co
 | AC-72 | The verdict is one of five, by the order in D34. No code uploaded is **Incomplete** unless something blocks, and is never Safe. | Auto (unit + API) | Pass: `verdict`, `checks`, `verdicts`, `components` |
 | AC-73 | Each check returns the result of the secret scan, env drift and release debt: a status and a count. The Result screen shows them as three cards with a link to the details. | Auto (unit + API) + Manual | Pass: `verdict`, `checks`, `components`, browser run |
 | AC-74 | A Medium or Low finding on the latest check can be marked as expected and undone. It then does not count in the score or verdict, also in later checks. Critical and High are refused (D35). | Auto (API) + Manual | Pass: `expected`, `components`, browser run |
+| AC-75 | A password in a connection URL or an unquoted password in a config file is High. A value beside a name such as `apiKey` or `token` is Medium (D36). | Auto (unit) | Pass: `secretScanMore` |
+| AC-76 | An environment-variable fallback and a literal jwt key are High. A Bearer token and an all-letter team secret are Medium. Labels and the app's own source give no finding (D37). | Auto (unit) | Pass: `secretScanUse`, `ownCode` |
+| AC-77 | A secret typed into a name, owner or reason is refused with 400 and not echoed (D38). | Auto (API) | Pass: `refuseSecrets` |
+| AC-78 | More than 300 requests a minute from one address get 429, and API answers carry security headers. | Auto (API) | Pass: `rateLimit` |
 | AC-63 | A check without a source or target environment returns 400. A check whose source and target are the same environment returns 400 (D15), including the same id in different letter case (D30). | Auto (API) | Pass: `checks` |
 
 ### Overrides and release debt
@@ -175,9 +179,9 @@ Empty forms; invalid and unknown ids; very large text; more than 20 files; dupli
 
 ## 7. Phase 5 results (18 Dec 2026)
 
-Run again after the redesign. All 74 criteria and all 6 workflow steps pass.
+Run again after the redesign. All 74 criteria of that day and all 6 workflow steps pass. AC-75 to AC-78 were added after the review on 19 Dec.
 
-- **Automated:** 372 server tests and 105 client tests (335 and 92 before the review fixes of 19 Dec).
+- **Automated:** 406 server tests and 105 client tests (335 and 92 before the review fixes of 19 Dec).
 - **Browser run:** a script (now `e2e/`, run with `npm run test:e2e`) served the built client and the server on a throwaway `_test` database, and used them in headless Chrome at 1280 px and 390 px (375 px before the UI polish). It did MW-1 to MW-6 and checked AC-11, AC-30, AC-53 to AC-56, AC-73 and AC-74.
 - **Accessibility:** axe-core found no problems against WCAG 2.2 A and AA on any screen at both sizes, contrast included. With the keyboard only, the run created a project and two environments, ran a check and overrode a problem. Tab reached every control on all five screens, each one showed a focus ring, and the Run check bar never covered it. No real screen reader was used.
 - **Still to do:** A person should still look at the screens once.

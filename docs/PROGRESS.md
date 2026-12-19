@@ -208,3 +208,4 @@ Submit. Every build and test step is done. **Only the user can do:** read throug
 
 - **Built with another AI coding tool.** Not a Code0 activity.
 - A strict review found missed secrets, thin client tests, a browser run that was not in the repository, stale notes and no linter, CI or rate limit. All are fixed (D36). The one-day commit history is left as it is.
+- A second review found false alarms on the app's own labels, missed fallback and jwt keys, and secrets saved from typed text. Fixed (D37, D38, AC-75 to AC-78).
