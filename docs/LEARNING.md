@@ -1,6 +1,6 @@
 # ReleaseGate: learning notes
 
-One short note per part, written straight after it. Each note has: what the part does, how it works in simple words, and two interview questions with answers. Study after the build.
+One short note per part, written straight after it. Each note says what the part does and how it works in simple words.
 
 ## Phase 1: Requirements
 
@@ -13,13 +13,6 @@ When a team ships with a known High problem, the app records it as debt with an 
 1. Critical problems can never be overridden.
 2. A High problem may be put off for 3 days at most.
 3. Overdue debt blocks every new release.
-
-**Interview questions**
-
-1. *Why can't a Critical finding be overridden?*
-   A leaked live key or private key can be used by anyone the moment it is public. Writing down a reason doesn't make it safe. The only fix is to remove the key and replace it with a new one.
-2. *Why does overdue debt block every release, even a clean one?*
-   If a missed due date has no consequence, teams ignore due dates and debt is never paid. Blocking makes the date matter. Each check closes fixed debt first, so fixing the problem in the same check clears the block.
 
 ## Phase 2: Design
 
@@ -39,13 +32,6 @@ When a team ships with a known High problem, the app records it as debt with an 
   9. Return the result without code or full secrets.
 - **Fingerprints:** a secret's fingerprint is a keyed hash (HMAC), so the same secret can be recognised later without ever storing it.
 
-**Interview questions**
-
-1. *Why are `secretScan`, `envDrift` and `verdict` pure functions?*
-   They take plain data and return plain data, with no database, Express or clock. That makes them fast and easy to test: give an input, check the output. "Today" is passed in, so date rules can be tested without waiting.
-2. *How does ReleaseGate recognise the same secret again without storing it?*
-   It stores an HMAC-SHA256 of the secret's type and value, made with a server-only key (`FINGERPRINT_KEY`). The same secret always gives the same fingerprint, but the fingerprint can't be turned back into the secret. Without the key, nobody can test guesses against it.
-
 ## Phase 3: Setup
 
 **What it does:** builds the empty frame every later part plugs into. It has three pieces:
@@ -63,13 +49,6 @@ When a team ships with a known High problem, the app records it as debt with an 
 - **Tests:**
   - They use a separate database, `releasegate_test`, and refuse to run against any database whose name doesn't end in `_test`. (Since item 4, each run gets its own `releasegate_<id>_test`; see D31.)
   - `app.js` builds the app without starting it, so Supertest can send requests to it directly.
-
-**Interview questions**
-
-1. *Why does `app.js` build the Express app but not call `listen()`?*
-   It separates building the app from running it. `server.js` connects to the real database and listens on a port. The tests import the app and hand it to Supertest, which sends requests in memory without opening a port. That makes tests faster, and two test runs can never fight over a port.
-2. *How do you stop tests from wiping your development data?*
-   The tests use their own database (`releasegate_test`), and the test setup checks the name before connecting: if it doesn't end in `_test`, it throws an error and nothing runs. A wrong setting in `.env` therefore fails loudly instead of clearing real data.
 
 ## Phase 4, item 1: project routes, validation and error handling
 
@@ -92,13 +71,6 @@ When a team ships with a known High problem, the app records it as debt with an 
 - **Bad ids** are rejected with 400 before any query. A good id that isn't found gives 404.
 - **Indexes are built after connecting.** The models are loaded before the database connects. With query buffering off, they must not try to build their indexes at load time, so `connectDb` builds them once connected.
 
-**Interview questions**
-
-1. *Why enforce unique names with a database index instead of "find first, then insert"?*
-   Two requests can both "find nothing" at the same moment and both insert. A unique index makes MongoDB the single referee: the second insert fails with error 11000, which the error handler turns into 409. The check and the write happen as one step.
-2. *Why one central error handler instead of `res.status(400)` in each route?*
-   Every error then has the same shape, so the client needs one way to show errors. Unexpected errors can't leak a stack trace or internal message by accident. Routes just throw; Express 5 passes rejected promises to the handler, so no try/catch is needed.
-
 ## Phase 4, item 2: the secret scan (`secretScan`)
 
 **What it does:** reads code text and returns a list of findings. Each finding has a type, a severity, a file, a line, a masked preview, a fingerprint and fix advice. It never returns the secret itself.
@@ -115,13 +87,6 @@ When a team ships with a known High problem, the app records it as debt with an 
 - **Mask:** known keys show their first 4 characters then `****`. Passwords, random strings and private keys show only `****` (D17, D28).
 - **"Looks random"** means at least 20 characters, no spaces, at least two kinds of characters, and a high Shannon entropy (how evenly the characters are spread). URLs, paths and `${...}` references are skipped.
 - **Safe on big files:** no regex has a repeat inside a repeat. The password name is checked in code rather than in the regex, so a 200 KB file can't make the scanner hang.
-
-**Interview questions**
-
-1. *How would a regex make your server hang, and how did you avoid it?*
-   Some patterns, such as `[a-z]*password[a-z]*`, backtrack: on a very long word with no match, the engine tries a huge number of ways to split it before giving up. That is called ReDoS. The patterns here have no nested or adjacent repeats that compete for the same text. The password rule matches any `name = "value"` and checks the name in plain code. A test scans 200 KB worst-case inputs and must finish in under 2 seconds.
-2. *What is Shannon entropy, and why use it to find secrets?*
-   It measures how unpredictable each character is, in bits. Normal words repeat letters, so they score low. Random keys use many different characters evenly, so they score high. It is a guess, which is why these findings are only Medium and never block a release.
 
 ## Phase 4, item 3: `parseEnv`, environments and `envDrift`
 
@@ -143,13 +108,6 @@ When a team ships with a known High problem, the app records it as debt with an 
   - The fingerprint is `project:target:type:setting`, so the same problem is recognised in a later check.
 - **The proof:** a test sends values in four sneaky ways. Then it reads every document in the test database straight from the MongoDB driver and checks that the value is nowhere.
 
-**Interview questions**
-
-1. *Why strip `.env` values in the browser instead of on the server?*
-   If the server strips them, the values have already crossed the network and passed through server memory, logs and error handlers, where one bug could leak or store them. Doing it in the browser means the server never has them at all. The server still rejects any value field, in case a different client sends one, and the model refuses to store one: defence in depth.
-2. *Your tests failed at random, then passed with no code change. What was it, and how did you find it?*
-   Ten leftover dev-server processes were using the same MongoDB and slowing it down. The tests clear the test database before every test, so outside activity made data vanish mid-test and made queries time out. Clues: the failures were data disappearing or timeouts, never wrong answers; a failing test passed on the next run; and runs took 60–130 seconds instead of 7. The test runner was checked and it runs files one at a time, which pointed outside the test run. Stopping the stray processes made three runs in a row pass.
-
 ## Phase 4, item 4: running a check, the verdict and check history
 
 **What it does:** `POST /api/projects/:id/checks` takes code files and two environments, finds secrets and missing settings, scores the risk and decides Blocked, Released with debt or Safe. `GET /api/projects/:id/checks` lists past checks, newest first, and `GET /api/checks/:id` reopens one.
@@ -168,13 +126,6 @@ When a team ships with a known High problem, the app records it as debt with an 
 - **Two locks again:** findings and debt locations use `strict: 'throw'` sub-schemas, and a test reads the raw database to prove no full secret and no code got in.
 - **Test isolation (D31):** each test run makes its own `releasegate_<id>_test` database and drops it at the end.
 
-**Interview questions**
-
-1. *Why is the score not used to decide the verdict?*
-   A score mixes things together: five Low findings score 15, one High scores 25, but the High one is the real risk. The verdict uses clear rules ("any uncovered High blocks"), so a team can't hide a serious problem by having few others, and the reason can be named exactly. The score is just a quick way to compare checks.
-2. *Two test runs shared one database and failed at random. Why give each run its own database instead of adding retries?*
-   Retries hide the cause: a test could still pass on wrong data, and a real bug would look like "just flaky". With its own database, nothing outside the run can touch its data, so a failure means something real. The `_test` name guard is still checked before connecting and before dropping, so a bad setting can never wipe real data.
-
 ## Phase 4, item 5: overrides, release debt and the closing rules
 
 **What it does:** `POST /api/checks/:id/overrides` accepts a High problem for at most 3 days and records it as debt. Every later check closes the debts it proves are fixed, then blocks if any debt is overdue. `GET /api/projects/:id/debts` lists the debt, and `npm run seed --prefix server` makes a demo project with overdue debt.
@@ -189,13 +140,6 @@ When a team ships with a known High problem, the app records it as debt with an 
 - **Failing safely (D32):** a check that closes debt is saved as blocked, then the debts close, then the real verdict is saved. A crash at any point leaves "blocked".
 - **Pure rules, separate writes:** `debtRules.js` decides and `debt.js` saves, so the rules are tested without a database.
 
-**Interview questions**
-
-1. *You have no transactions. How do you stop a crash from letting a bad release through?*
-   I chose the order of the writes so that every half-finished state is the safe one. A check that closes debt is saved as "blocked, did not finish" before anything else changes, and its real verdict is written last, from what is really in the database. For an override, the debt is saved before the verdict changes. Tests force a failure between the writes and check that the result is still blocked, and that running the check again recovers.
-2. *Why check for open debt in code if the unique index already prevents duplicates?*
-   They do different jobs. The check in code gives a clear message in the normal case. But two requests can both pass it at the same moment, before either has saved. Only the database can settle that, so the index is the real guarantee, and its error is turned into the same 409 message.
-
 ## Phase 4, item 6: the React pages
 
 **What it does:** four screens. Projects lists and creates projects. Project saves environments, marks settings required and runs a check. Result shows the verdict and lets you override High problems. Debt and history shows open, overdue and closed debt and past checks.
@@ -208,13 +152,6 @@ When a team ships with a known High problem, the app records it as debt with an 
 - **The server stays in charge:** the date picker limits the due date to 3 days, but only as a help. The server checks it again.
 - **After an override** the server returns the check with its new verdict, so the page updates without loading again.
 
-**Interview questions**
-
-1. *The date picker already limits the due date. Why check it again on the server?*
-   Anyone can send a request without using the page, and the computer's clock can be wrong. The check in the browser saves the user a mistake. The check on the server is the actual rule.
-2. *What could make a checking tool dangerous, even if its scan is correct?*
-   Saying "Safe" about something it never looked at. Two examples came up here: pasted code that was never added to the list, and two files with the same name, where one replaced the other. Both would have been skipped silently. Now pasted code is always included, and the form says when a file was replaced.
-
 ## UI redesign: five verdicts and clearer screens
 
 **What it does:** the verdict has five states instead of three, the Result page shows each of the three checks on its own, and the first run is guided in two steps. The older notes above say "Released with debt"; that is now "Passed with notes".
@@ -226,13 +163,6 @@ When a team ships with a known High problem, the app records it as debt with an 
 - **Same shape, many uses:** `VerdictBanner`, `CheckCard`, `FindingRow` and `EnvForm` each do one job. Colours are CSS variables in one file, so a status looks the same everywhere.
 - **Errors at the right time:** `useFieldErrors` shows a field's error after the user leaves it or submits, then moves to the first one.
 - **Works without a mouse:** the drop area is a label around a real file input, so the keyboard and screen readers can use it.
-
-**Interview questions**
-
-1. *Why is "Incomplete" checked before "Passed with notes", but after "Blocked"?*
-   "Passed" would be a false claim when the secret scan never ran, so Incomplete must win over it. But if a required setting is missing, the release is blocked whether or not code was uploaded. Showing Incomplete there would hide the more serious answer.
-2. *Could "Mark as expected" be used to hide a real problem?*
-   Not one that blocks. The server refuses it for Critical and High, and checks the severity again each time it applies a stored mark. For Medium and Low it is a person's judgement: the finding stays on the page with an "Expected" label, is counted on its card, and can be undone.
 
 **Added in the polish:**
 - **Dots for `.env` values:** `maskEnv` reuses `parseEnv`, so both agree on what is a name and what is a value. A line it can't read is hidden completely, because it may be part of a secret. The dots always have one length, so they don't show how long a value is.
@@ -250,15 +180,7 @@ When a team ships with a known High problem, the app records it as debt with an 
 - **Page tests** render each page in a simulated browser (jsdom) with the server's answers faked.
 - **Browser test** (`e2e/`) uses a real Chrome and a throwaway database.
 
-**Interview questions**
-
-1. *Why are unquoted passwords only looked for in config files?*
-   In code, a value without quotes is a variable, not a secret, so the rule would report ordinary lines all the time.
-2. *Page tests and a browser test: why both?*
-   Page tests are quick and point at the broken page. The browser test checks what they can't: layout, focus, accessibility and the real server.
-
 **Added after the second review:**
 - **Fallbacks:** `process.env.JWT_SECRET || "abc"` puts a real key in the code, and the app runs with it without anyone noticing.
 - **False alarms matter:** the scan flagged its own label `'Hardcoded password'`. A test now scans the app's own source and expects nothing.
 - **Saved text:** names and reasons are stored, so they are scanned first and refused if they hold a secret.
-
