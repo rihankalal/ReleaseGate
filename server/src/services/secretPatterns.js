@@ -37,10 +37,16 @@ function charClassCount(text) {
   return [/[a-z]/, /[A-Z]/, /[0-9]/].filter((re) => re.test(text)).length;
 }
 
-/** Password rule: keep only real-looking literal values (D8, D16, D20). */
+// Names that say the value is about a password or key, not the thing itself.
+const DESCRIBING_NAME = /(?:field|label|type|input|column|placeholder|message|hint|prompt|title|header|prefix|path|storage[_-]?key)$/i;
+
+/** A sentence that mentions passwords, such as a label on a form. */
+const isWording = (value) => /\s/.test(value) && /password|passwd/i.test(value);
+
+/** Password rule: keep only real-looking literal values (D8, D16, D20, D37). */
 function isRealPassword(match) {
-  if (!PASSWORD_NAME.test(match.groups.name)) return false;
-  const value = match.groups.value;
+  const { name, value } = match.groups;
+  if (!PASSWORD_NAME.test(name) || DESCRIBING_NAME.test(name) || isWording(value)) return false;
   if (value.trim() === '') return false;
   if (value.includes('${')) return false; // template literal reference, not a literal
   if (PASSWORD_PLACEHOLDERS.has(value.toLowerCase())) return false;
@@ -69,6 +75,7 @@ const MIN_NAMED_SECRET_LENGTH = 12;
 function isNamedSecret(match) {
   const { name, value } = match.groups;
   if (!SECRET_NAME.test(name) || value.length < MIN_NAMED_SECRET_LENGTH) return false;
+  if (DESCRIBING_NAME.test(name) || /(?:name|url|uri)$/i.test(name)) return false;
   if (/\s|\$\{|:\/\/|your|example|changeme|xxxx|^<.*>$/i.test(value)) return false;
   return /[A-Za-z]/.test(value) && /[0-9]/.test(value);
 }
