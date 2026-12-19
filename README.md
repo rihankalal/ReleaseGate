@@ -32,6 +32,10 @@ The first row that matches is the verdict. A Medium or Low problem that is there
 |---|---|
 | ![A release that passed with one open debt](docs/screenshots/result-notes.png) | ![An overdue debt and past checks](docs/screenshots/debt.png) |
 
+## Built with
+
+React 19, React Router and Vite on the client; Node.js, Express 5 and Mongoose on the server; MongoDB 8 in Docker; Vitest and Supertest for tests.
+
 ## Run it
 
 You need [Node.js](https://nodejs.org) 22.9 or later, and [Docker](https://www.docker.com) for MongoDB.
@@ -102,6 +106,8 @@ npm test
 
 Each run makes its own database and drops it at the end, so your data is never touched. Every acceptance criterion and its result is in [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
 
+**Testing summary:** 335 server tests and 92 client tests pass. The main workflow was also run in a headless browser at laptop and phone sizes, with accessibility checks and with the keyboard only. It has not been tried with a real screen reader or outside Chrome.
+
 ## How it works
 
 ```text
@@ -136,6 +142,23 @@ More detail: [spec and decisions](docs/SPEC.md), [design](docs/DESIGN.md).
 - There is no login, so owner names and deleted files are taken on trust.
 - A check takes at most 20 files, 200 KB each and 1 MB in total.
 
+## Future work
+
+- Logins, so that owners and overrides belong to real people.
+- Run a check automatically from a CI pipeline.
+- More secret patterns, and scanning a whole folder or repository.
+
 ## AI tools
 
 Code0 was used for the requirements, the design, the setup and the first four build steps: projects, the secret scan, environments, and checks with verdicts. Its allowance then ran out. Overrides and release debt, the React screens and their redesign, system testing and this README were done with another AI coding tool. The full record is in [docs/CODE0_LOG.md](docs/CODE0_LOG.md).
+
+### Five tasks done with Code0
+
+| Task | What I asked | What I checked or changed | Outcome |
+|---|---|---|---|
+| Review the spec | Summarise the project and list gaps, with no code | Rejected leaving debt for deleted files as a limitation; lowered Google API keys from Critical to High | 67 acceptance criteria |
+| Design the data flow | Plan the design, with no code | Made a secret debt list every file with the secret, and drift check every required setting | `docs/DESIGN.md` |
+| Projects and secret scan | Routes, error handling and the scanner, plan first | Set the name limit, response shape and private key mask | Tests found two bugs, both fixed; 97 tests passed |
+| Environments and drift | No `.env` value may reach the server, with proof | Changed the parsing rules; stopped 10 leftover processes that broke the tests | 148 server and 30 client tests passed |
+| Checks and verdicts | The check route, verdict and history | Kept Critical from ever being covered; gave each test run its own database | Stored data holds no full secret |
+

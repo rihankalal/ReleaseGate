@@ -4,11 +4,13 @@ Fill in one entry straight after each task. Choose the best 3-5 for the README. 
 
 ## Setup
 
-- Code0 version: (check in VS Code: Extensions, then CodeZero AI IDE)
+- Code0 version: CodeZero AI IDE 2.3.4 (2.3.5 was installed on 19 Dec, after the
+  Code0 work)
 - Agent used inside Code0: Claude Code, with Claude as the AI provider
 - Other AI tools used, and for what: Claude chat, to choose the project idea,
   write the first spec and build brief, and review Code0's plans before I
-  approved them. All code is written through Code0.
+  approved them. Code0 wrote the code for build items 1 to 4. Its allowance then
+  ran out, and another AI coding tool did the rest.
 
 ## Entry 1
 
@@ -32,7 +34,7 @@ Fill in one entry straight after each task. Choose the best 3-5 for the README. 
   deciding, and checked that SPEC.md and TEST_PLAN.md contained each decision.
 - **Final outcome:** Phase 1 approved with decisions D1-D21 and 67 acceptance
   criteria. No code written.
-- **Commit:** (add later)
+- **Commit:** 14e1165
 
 ## Entry 2
 
@@ -59,19 +61,67 @@ Fill in one entry straight after each task. Choose the best 3-5 for the README. 
 - **Final outcome:** DESIGN.md written with decisions D22-D27. Two new acceptance
   criteria: AC-68 (secret in two files) and AC-69 (required setting in neither
   environment).
-- **Commit:** (add later)
+- **Commit:** 55eb8d0
 
 ## Entry 3
 
-- **Date and time:**
-- **Task:**
-- **Type:**
-- **What I asked Code0:**
-- **What it planned or produced:**
-- **What I changed or rejected, and why:**
-- **How I checked it myself:**
-- **Final outcome:**
-- **Commit:**
+- **Date and time:** 18 Dec 2026, 12:37 PM (first commit)
+- **Task:** Project routes, error handling and the secret scan (build items 1 and 2)
+- **Type:** implementation / bug fix
+- **What I asked Code0:** Build project routes, validation and central error
+  handling, then the secret scan service and its tests. Show the plan, and write
+  no code until I approve.
+- **What it planned or produced:** One error class and handler, the Project and
+  Environment models and routes, a table of 8 secret patterns and the
+  `secretScan` service. The tests found two bugs: indexes were built before the
+  database connected, and `${process.env.X}` was flagged as a random string.
+  Code0 fixed both.
+- **What I changed or rejected, and why:** When approving the plan I set the
+  limits: project names at most 100 characters, plain success responses, and a
+  private key shown only as `****` (D28).
+- **How I checked it myself:** TODO
+- **Final outcome:** 97 of 97 server tests passed, including a 200 KB speed test.
+- **Commit:** b11ea3d to cd77ad8
+
+## Entry 4
+
+- **Date and time:** 18 Dec 2026, 4:03 PM (first commit)
+- **Task:** `.env` parsing, environments and env drift (build item 3)
+- **Type:** implementation / debugging
+- **What I asked Code0:** Build `parseEnv`, the environment routes and the
+  `envDrift` service. Values must never reach the server or database, with a test
+  that proves it.
+- **What it planned or produced:** The browser parser, the environment route, the
+  drift service and a test that reads the raw database to prove no value got in.
+- **What I changed or rejected, and why:** Before building, I changed the plan:
+  the last use of a repeated name wins, `#` starts a comment only after a space or
+  a closing quote, environment names ignore case (D30), and a refused value is
+  never repeated in an error.
+- **How I checked it myself:** Tests started failing at random and Code0 stopped
+  and reported it. I found 10 leftover dev-server processes using the same
+  database and stopped them. Three clean runs then passed.
+- **Final outcome:** 148 server tests and 30 client tests passed.
+- **Commit:** 5d4ecdb to fcb094a
+
+## Entry 5
+
+- **Date and time:** 18 Dec 2026, 4:45 PM (first commit)
+- **Task:** Running a check, the verdict and check history (build item 4)
+- **Type:** implementation / testing
+- **What I asked Code0:** Build the check route, verdict logic and check history
+  from the spec and design, storing only masked previews and fingerprints.
+- **What it planned or produced:** The clock, score and verdict services, the
+  Check and Debt models, the routes and their tests. Later, tests failed because
+  two runs shared one test database.
+- **What I changed or rejected, and why:** Before building, I changed the plan:
+  a Critical problem is never covered by debt, the limits read "20 files, 200 KB
+  each, 1 MB total per check", and a debt's location has a strict shape. For the
+  failing tests I chose to give every run its own database (D31) instead of
+  rerunning until they passed.
+- **How I checked it myself:** TODO
+- **Final outcome:** Server tests passed, with a test proving each run uses its
+  own database.
+- **Commit:** 2663c60 to f8f0245
 
 ## Short facts (added by Code0 after each part)
 
