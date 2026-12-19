@@ -16,21 +16,23 @@ import {
   validatePutEnvironment,
   validateRunCheck,
 } from '../middleware/validate.js';
+import { environmentTexts, fileNames, projectName, settingNames } from '../middleware/refuseSecrets.js';
 
 const router = Router();
 
-router.post('/', validateCreateProject, createProject);
+router.post('/', validateCreateProject, projectName, createProject);
 router.get('/', listProjects);
 router.get('/:id', validateObjectId('id'), getProject);
-router.put('/:id/settings', validateObjectId('id'), validateUpdateSettings, updateSettings);
+router.put('/:id/settings', validateObjectId('id'), validateUpdateSettings, settingNames, updateSettings);
 router.put(
   '/:id/environments/:name',
   validateObjectId('id'),
   validateEnvironmentName,
   validatePutEnvironment,
+  environmentTexts,
   putEnvironment,
 );
-router.post('/:id/checks', validateObjectId('id'), validateRunCheck, runCheck);
+router.post('/:id/checks', validateObjectId('id'), validateRunCheck, fileNames, runCheck);
 router.get('/:id/checks', validateObjectId('id'), listChecks);
 router.get('/:id/debts', validateObjectId('id'), listDebts);
 

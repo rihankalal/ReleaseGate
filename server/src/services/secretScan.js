@@ -4,7 +4,7 @@
 
 import { createHmac } from 'node:crypto';
 import { SECRET_PATTERNS, MASK } from './secretPatterns.js';
-import { SEVERITY_RANK } from './severity.js';
+import { SEVERITY, SEVERITY_RANK } from './severity.js';
 
 const MASK_STARS = '****';
 const PREFIX_LENGTH = 4;
@@ -78,6 +78,14 @@ function scanFile(file, fingerprintKey) {
       fingerprint: fingerprintOf(pattern.type, value, fingerprintKey),
       fix: pattern.fix,
     }));
+}
+
+/**
+ * Whether a short piece of text, such as a name or a reason, holds a Critical or High secret.
+ * @param {string} text
+ */
+export function holdsSecret(text) {
+  return findCandidates(text, '').some(({ pattern }) => SEVERITY_RANK[pattern.severity] >= SEVERITY_RANK[SEVERITY.HIGH]);
 }
 
 /**
