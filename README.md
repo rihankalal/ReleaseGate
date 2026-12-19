@@ -158,17 +158,37 @@ More detail: [spec and decisions](docs/SPEC.md), [design](docs/DESIGN.md).
 - Run a check automatically from a CI pipeline.
 - More secret patterns, and scanning a whole folder or repository.
 
-## AI tools
+## AI development experience
 
 Code0 was used for the requirements, the design, the setup and the first four build steps: projects, the secret scan, environments, and checks with verdicts. Its allowance then ran out. Overrides and release debt, the React screens and their redesign, system testing and this README were done with another AI coding tool. The full record is in [docs/CODE0_LOG.md](docs/CODE0_LOG.md).
 
+### How I used Code0
+
+I gave Code0 one part at a time, asked for a plan first, and changed the plan before approving it. It was most useful for finding gaps in my rules before any code existed, and for tests that caught real bugs.
+
 ### Five tasks done with Code0
 
-| Task | What I asked | What I checked or changed | Outcome |
-|---|---|---|---|
-| Review the spec | Summarise the project and list gaps, with no code | Rejected leaving debt for deleted files as a limitation; lowered Google API keys from Critical to High | 67 acceptance criteria |
-| Design the data flow | Plan the design, with no code | Made a secret debt list every file with the secret, and drift check every required setting | `docs/DESIGN.md` |
-| Projects and secret scan | Routes, error handling and the scanner, plan first | Set the name limit, response shape and private key mask | Tests found two bugs, both fixed; 97 tests passed |
-| Environments and drift | No `.env` value may reach the server, with proof | Changed the parsing rules; stopped 10 leftover processes that broke the tests | 148 server and 30 client tests passed |
-| Checks and verdicts | The check route, verdict and history | Kept Critical from ever being covered; gave each test run its own database | Stored data holds no full secret |
+**1. Review the spec (understanding)**
+- **How Code0 helped:** asked to summarise the project and list gaps with no code, it found 12 gaps with recommended answers.
+- **What I verified:** I reviewed its answers with another AI chat, and checked that the spec and test plan held each decision. I rejected leaving debt for deleted files as a limitation, and lowered Google API keys from Critical to High.
+- **Outcome:** decisions D1 to D21 and 67 acceptance criteria.
 
+**2. Design the data flow and database (database integration)**
+- **How Code0 helped:** it planned four collections, four services, the check flow and the error codes.
+- **What I verified:** I reviewed the design with another AI chat. I made a secret's debt list every file holding it, and made drift check every required setting.
+- **Outcome:** `docs/DESIGN.md`, decisions D22 to D27 and two new acceptance criteria.
+
+**3. Project routes and the secret scan (API creation)**
+- **How Code0 helped:** it built the error handling, models, routes and scanner. Its tests found two bugs, which it fixed.
+- **What I verified:** I set the limits when approving the plan. For the code I relied on the automated tests.
+- **Outcome:** 97 of 97 server tests passed.
+
+**4. Environments and env drift (debugging)**
+- **How Code0 helped:** it built the browser parser, the route and the drift service, with a test proving no `.env` value reaches the database. It stopped and reported when tests began failing at random.
+- **What I verified:** I changed the parsing rules before building, then found and stopped 10 leftover server processes that caused the failures.
+- **Outcome:** 148 server and 30 client tests passed.
+
+**5. Checks, verdict and history (testing)**
+- **How Code0 helped:** it built the verdict rules, models and routes with tests.
+- **What I verified:** I changed the plan so a Critical problem is never covered by debt, and chose a separate database for each test run. For the code I relied on the automated tests.
+- **Outcome:** stored data holds no full secret and no code.
