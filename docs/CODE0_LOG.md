@@ -127,7 +127,7 @@ Fill in one entry straight after each task. Choose the best 3-5 for the README. 
   own database.
 - **Commit:** 2663c60 to f8f0245
 
-## Short facts (added by Code0 after each part)
+## Short facts (added after each part)
 
 - 18 Dec 2026, Phase 2: working style changed to save time. Explanation gates dropped, including Flow B. Phase 2 marked done.
   Code0 now writes a `LEARNING.md` note and 2–3 lines here after each part.
