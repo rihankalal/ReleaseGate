@@ -1,5 +1,6 @@
 import express from 'express';
 import { apiRateLimit, REQUESTS_PER_MINUTE } from './middleware/rateLimit.js';
+import { securityHeaders } from './middleware/securityHeaders.js';
 import healthRouter from './routes/health.js';
 import projectsRouter from './routes/projects.js';
 import checksRouter from './routes/checks.js';
@@ -24,6 +25,7 @@ export function createApp({ fingerprintKey, requestsPerMinute = REQUESTS_PER_MIN
   app.locals.fingerprintKey = fingerprintKey;
   app.disable('x-powered-by');
   app.use(requestLog());
+  app.use(securityHeaders);
   app.use('/api', apiRateLimit(requestsPerMinute));
   app.use(express.json({ limit: MAX_REQUEST_BODY }));
   app.use('/api/health', healthRouter);

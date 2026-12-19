@@ -13,3 +13,9 @@ describe('request limit', () => {
     expect(refused.headers['x-powered-by']).toBeUndefined();
   });
 });
+
+it('tells the browser to load and frame nothing from the API', async () => {
+  const { headers } = await request(createApp({ fingerprintKey: TEST_FINGERPRINT_KEY })).get('/api/health').expect(200);
+  expect(headers).toMatchObject({ 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY' });
+  expect(headers['content-security-policy']).toContain("default-src 'none'");
+});
