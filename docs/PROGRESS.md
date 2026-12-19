@@ -202,14 +202,9 @@ None. Fixed bugs are in `TEST_PLAN.md` section 6.
 
 ## Next step
 
-**User checks by hand (item 1):** run `npm run dev --prefix server`, then try `POST /api/projects` with a new name and again with the same name in different case (expect 201, then 409).
+Submit. Every build and test step is done. **Only the user can do:** read through `CODE0_LOG.md`, and submit.
 
-**Before running tests:** each test run now has its own database (D31), so other runs can't change its data. Still close leftover dev servers: they slowed MongoDB in item 3. A run killed hard can leave an empty `releasegate_<id>_test`, which is safe to drop by hand.
+### Review fixes (19 Dec 2026)
 
-**User checks by hand (item 5):** run `npm run seed --prefix server`, then open `GET /api/projects` and the demo project's `/debts` and `/checks`.
-
-**User checks by hand (item 6):** run `npm run dev --prefix server` and `npm run dev --prefix client` in two terminals, then open http://localhost:5180.
-
-Then Phase 7 (final review) and Phase 9 (final acceptance).
-
-**Only the user can do:** read through `CODE0_LOG.md`, and submit.
+- **Built with another AI coding tool.** Not a Code0 activity.
+- A strict review found missed secrets, thin client tests, a browser run that was not in the repository, stale notes and no linter, CI or rate limit. All are fixed (D36). The one-day commit history is left as it is.

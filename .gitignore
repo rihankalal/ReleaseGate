@@ -4,3 +4,5 @@ dist/
 .env.local
 *.log
 .code0/
+coverage/
+e2e/shots/

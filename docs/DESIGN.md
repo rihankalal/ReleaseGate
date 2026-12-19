@@ -56,6 +56,8 @@ An explicit sub-schema with `strict: 'throw'`, not `Mixed`. A validator requires
 1. Run each pattern over the **whole file text**. The line number is 1 plus the number of line breaks before the match. A multi-line private key block is matched once and reported on its `BEGIN` line (AC-17).
 2. Patterns live in one table: type, severity, how to recognise it, mask style, fix text.
    - **Critical:** AWS access key ID (`AKIA` + 16), private key block, GitHub token (`ghp_` and similar), Stripe live key (`sk_live_`), Slack token (`xox…`).
+   - **Also High (D36):** a password inside a connection URL, and an unquoted password in a config file (YAML, properties, ini, toml, shell, Dockerfile).
+   - **Also Medium (D36):** a value written next to a name such as `apiKey`, `token` or `secret`.
    - **High:** Google API key (`AIza` + 35). Password: a name such as `password` or `pwd`, then `=` or `:`, then a **quoted literal**, so `process.env.X` is never matched. Empty values and whole-value placeholders, ignoring case, are dropped (D16, D20).
    - **Medium:** a quoted string of 20 or more characters that looks random, judged by a simple randomness score. The threshold is a named constant.
 3. **One finding per piece of text (D18):** each match knows where it starts and ends. If two matches overlap, keep only the more severe one.

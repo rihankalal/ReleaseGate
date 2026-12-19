@@ -167,3 +167,5 @@ These checks were on screens built with another AI coding tool, not Code0.
   The browser run found one more: a form error pushed the button away while it was being clicked. Fixed.
 - 18 Dec 2026, UI polish: 14 changes asked for by the user, built with another AI coding tool, not Code0.
   `.env` values now show as dots once the user leaves the box. A browser run using only the keyboard reached every control on every screen.
+- 19 Dec 2026, review fixes: built with another AI coding tool, not Code0. The scan missed a password inside a database URL, among others (D36).
+  Also added a linter, a rate limit, page tests, the browser test and CI.

@@ -24,6 +24,7 @@ export function useLoad(load, key) {
       active = false;
     };
     // load is a new function on every render; key says when to load again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
   const reload = useCallback(async () => {
@@ -33,6 +34,7 @@ export function useLoad(load, key) {
     } catch (error) {
       setState((current) => (current.key === key ? { key, data: null, error } : current));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
   const current = state.key === key ? state : LOADING;

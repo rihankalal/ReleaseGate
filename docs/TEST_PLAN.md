@@ -171,13 +171,14 @@ Empty forms; invalid and unknown ids; very large text; more than 20 files; dupli
 | 8 | Browser run, redesign | In the override form, fill Owner with spaces and press the button | Both errors show | Leaving the field showed its error, which moved the button away from the click, so nothing happened | Medium | Fixed: the error takes the hint's place, in the browser run |
 | 9 | Code review, redesign | Choose `prod.env` as a code file | Refused, like `.env` | Its values would have been sent (never stored) | Medium | Fixed, tested |
 | 10 | Code review, redesign | Override one finding and mark another as expected at the same moment | Both are kept | The slower save could undo the other, leaving the check Blocked with its debt open | Medium | Fixed: a save needs the version it started from, tested |
+| 11 | Strict review | Scan `mongodb://user:password@host`, an unquoted YAML password, or a repetitive `apiKey` | Reported | All three passed unnoticed | High | Fixed (D36), tested |
 
 ## 7. Phase 5 results (18 Dec 2026)
 
 Run again after the redesign. All 74 criteria and all 6 workflow steps pass.
 
-- **Automated:** 335 server tests and 92 client tests.
-- **Browser run:** a script served the built client and the server on a throwaway `_test` database, and used them in headless Chrome at 1280 px and 390 px (375 px before the UI polish). It did MW-1 to MW-6 and checked AC-11, AC-30, AC-53 to AC-56, AC-73 and AC-74.
+- **Automated:** 372 server tests and 105 client tests (335 and 92 before the review fixes of 19 Dec).
+- **Browser run:** a script (now `e2e/`, run with `npm run test:e2e`) served the built client and the server on a throwaway `_test` database, and used them in headless Chrome at 1280 px and 390 px (375 px before the UI polish). It did MW-1 to MW-6 and checked AC-11, AC-30, AC-53 to AC-56, AC-73 and AC-74.
 - **Accessibility:** axe-core found no problems against WCAG 2.2 A and AA on any screen at both sizes, contrast included. With the keyboard only, the run created a project and two environments, ran a check and overrode a problem. Tab reached every control on all five screens, each one showed a focus ring, and the Run check bar never covered it. No real screen reader was used.
 - **Still to do:** A person should still look at the screens once.
 - **One unexplained failure:** after fix 6, one browser run stopped when a click timed out on the Demo project screen. The next 8 runs passed and the cause was not found.

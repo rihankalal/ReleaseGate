@@ -48,6 +48,42 @@ function isRealPassword(match) {
   return true;
 }
 
+// Words that show a connection URL holds an example, not a password.
+const URL_PLACEHOLDERS = Object.freeze(new Set([...PASSWORD_PLACEHOLDERS, 'password', 'pass', 'pwd', 'secret']));
+
+function isRealUrlPassword(match) {
+  const { value } = match.groups;
+  return !value.includes('${') && !/^<.*>$/.test(value) && !URL_PLACEHOLDERS.has(value.toLowerCase());
+}
+
+/** An unquoted value: references, anchors and empty words are not passwords. */
+function isUnquotedPassword(match) {
+  if (/^(?:[$%&*!{[|>~]|(?:true|false|null|none)$)/i.test(match.groups.value)) return false;
+  return isRealPassword(match);
+}
+
+const SECRET_NAME = /api[_-]?key|secret|token|access[_-]?key/i;
+const MIN_NAMED_SECRET_LENGTH = 12;
+
+/** A key too repetitive to look random, but written next to a name that says what it is. */
+function isNamedSecret(match) {
+  const { name, value } = match.groups;
+  if (!SECRET_NAME.test(name) || value.length < MIN_NAMED_SECRET_LENGTH) return false;
+  if (/\s|\$\{|:\/\/|your|example|changeme|xxxx|^<.*>$/i.test(value)) return false;
+  return /[A-Za-z]/.test(value) && /[0-9]/.test(value);
+}
+
+// Files where a value is normally written without quotes.
+const CONFIG_FILE = /(?:\.(?:ya?ml|properties|ini|conf|cfg|toml|sh)|(?:^|[\\/])Dockerfile)$/i;
+
+// name ["']? (= or :) "value" on one line. The name is checked in code, not in the regex,
+// to avoid slow backtracking on long words.
+const NAMED_VALUE =
+  /(?<![A-Za-z0-9_$])(?<name>[A-Za-z_$][A-Za-z0-9_$]*)["']?[ \t]*[:=][ \t]*(?<quote>["'`])(?<value>[^\n]*?)\k<quote>/dg;
+
+const PASSWORD_FIX =
+  'Password written in the code. Change it, and read it from an environment variable such as process.env.DB_PASSWORD.';
+
 /** Random-string rule: long, varied, and not a URL or path. */
 function isRandomLooking(match) {
   const value = match.groups.value;
@@ -107,15 +143,31 @@ export const SECRET_PATTERNS = Object.freeze([
     fix: 'Google API key. If it is not meant to be public, regenerate it and load it from an environment variable. If it is, restrict it to your domains and APIs in Google Cloud.',
   },
   {
-    // name ["']? (= or :) "value" on one line. The name is checked in code (isRealPassword),
-    // not in the regex, to avoid slow backtracking on long words.
-    type: 'hardcoded_password',
+    type: 'url_password',
     severity: SEVERITY.HIGH,
     regex:
-      /(?<![A-Za-z0-9_$])(?<name>[A-Za-z_$][A-Za-z0-9_$]*)["']?[ \t]*[:=][ \t]*(?<quote>["'`])(?<value>[^\n]*?)\k<quote>/dg,
+      /(?<![A-Za-z0-9])(?:mongodb(?:\+srv)?|postgres(?:ql)?|mysql|rediss?|amqps?|https?|ftp):\/\/[^\s/:@"'`]{0,100}:(?<value>[^\s/@"'`]{1,200})@/dg,
+    mask: MASK.STARS,
+    accept: isRealUrlPassword,
+    fix: 'Password inside a connection URL. Change it, and read the whole URL from an environment variable.',
+  },
+  {
+    type: 'hardcoded_password',
+    severity: SEVERITY.HIGH,
+    regex: NAMED_VALUE,
     mask: MASK.STARS,
     accept: isRealPassword,
-    fix: 'Password written in the code. Change it, and read it from an environment variable such as process.env.DB_PASSWORD.',
+    fix: PASSWORD_FIX,
+  },
+  {
+    type: 'hardcoded_password',
+    severity: SEVERITY.HIGH,
+    files: CONFIG_FILE,
+    regex:
+      /^[ \t]*(?:-[ \t]+|export[ \t]+|ENV[ \t]+)?(?<name>[A-Za-z_][A-Za-z0-9_.-]*)[ \t]*[:=][ \t]*(?<value>[^\s"'`#][^\s#]*)[ \t\r]*(?:#.*)?$/dgm,
+    mask: MASK.STARS,
+    accept: isUnquotedPassword,
+    fix: PASSWORD_FIX,
   },
   {
     type: 'random_string',
@@ -127,5 +179,14 @@ export const SECRET_PATTERNS = Object.freeze([
     mask: MASK.STARS,
     accept: isRandomLooking,
     fix: 'This looks like it may be a secret. If it is, move it to an environment variable and replace it. If not, mark it as expected.',
+  },
+  {
+    // After the random rule: at the same severity the earlier row wins.
+    type: 'hardcoded_secret',
+    severity: SEVERITY.MEDIUM,
+    regex: NAMED_VALUE,
+    mask: MASK.STARS,
+    accept: isNamedSecret,
+    fix: 'A key or token written in the code. Move it to an environment variable and replace it. If it is not a secret, mark it as expected.',
   },
 ]);

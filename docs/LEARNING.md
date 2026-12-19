@@ -6,10 +6,8 @@ One short note per part, written straight after it. Each note has: what the part
 
 **What it does:** decides exactly what ReleaseGate must do before any code exists. The result is `SPEC.md` (rules and decisions D1–D21) and `TEST_PLAN.md` (acceptance criteria).
 
-**How it works, simply:** the app checks a release for two problems: secrets in the code and settings missing from the target environment. It gives one of three verdicts:
-- **Blocked**
-- **Released with debt**
-- **Safe**
+**How it works, simply:** the app checks a release for two problems: secrets in the code and settings missing from the target environment. It gives a verdict. The first version had three: **Blocked**, **Released with debt** and **Safe**. There are now five (D34):
+**Blocked**, **Blocked by debt**, **Incomplete**, **Passed with notes** and **Safe**.
 
 When a team ships with a known High problem, the app records it as debt with an owner, a reason and a due date. It follows three rules:
 1. Critical problems can never be overridden.
@@ -150,7 +148,7 @@ When a team ships with a known High problem, the app records it as debt with an 
 1. *Why strip `.env` values in the browser instead of on the server?*
    If the server strips them, the values have already crossed the network and passed through server memory, logs and error handlers, where one bug could leak or store them. Doing it in the browser means the server never has them at all. The server still rejects any value field, in case a different client sends one, and the model refuses to store one: defence in depth.
 2. *Your tests failed at random, then passed with no code change. What was it, and how did you find it?*
-   Ten leftover dev-server processes were using the same MongoDB and slowing it down. The tests clear the test database before every test, so outside activity made data vanish mid-test and made queries time out. Clues: the failures were data disappearing or timeouts, never wrong answers; a failing test passed on the next run; and runs took 60–130 seconds instead of 7. I confirmed that the test runner itself runs files one at a time, which pointed outside the test run. Stopping the stray processes made three runs in a row pass.
+   Ten leftover dev-server processes were using the same MongoDB and slowing it down. The tests clear the test database before every test, so outside activity made data vanish mid-test and made queries time out. Clues: the failures were data disappearing or timeouts, never wrong answers; a failing test passed on the next run; and runs took 60–130 seconds instead of 7. The test runner was checked and it runs files one at a time, which pointed outside the test run. Stopping the stray processes made three runs in a row pass.
 
 ## Phase 4, item 4: running a check, the verdict and check history
 
@@ -239,3 +237,23 @@ When a team ships with a known High problem, the app records it as debt with an 
 **Added in the polish:**
 - **Dots for `.env` values:** `maskEnv` reuses `parseEnv`, so both agree on what is a name and what is a value. A line it can't read is hidden completely, because it may be part of a secret. The dots always have one length, so they don't show how long a value is.
 - **Days late:** counted in calendar days in IST, not in hours, so it changes at midnight like the overdue rule does.
+
+## Fixes after a review
+
+**What it does:** catches three more kinds of leak, limits how often one address can call the API, and adds a linter, page tests, a browser test and CI.
+
+**How it works, simply:**
+- **Password in a URL:** `mongodb://user:password@host` is found by its scheme and the `:...@` part.
+- **Unquoted passwords** are looked for only in config files. In code, `password: req.body.password` is normal.
+- **Keys next to a name:** a repetitive key doesn't look random, but `apiKey = "..."` says what it is.
+- **Rate limit:** more than 300 requests a minute from one address gets 429.
+- **Page tests** render each page in a simulated browser (jsdom) with the server's answers faked.
+- **Browser test** (`e2e/`) uses a real Chrome and a throwaway database.
+
+**Interview questions**
+
+1. *Why are unquoted passwords only looked for in config files?*
+   In code, a value without quotes is a variable, not a secret, so the rule would report ordinary lines all the time.
+2. *Page tests and a browser test: why both?*
+   Page tests are quick and point at the broken page. The browser test checks what they can't: layout, focus, accessibility and the real server.
+

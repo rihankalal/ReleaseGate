@@ -8,6 +8,8 @@ const FINDING_LABELS = Object.freeze({
   slack_token: 'Slack token',
   google_api_key: 'Google API key',
   hardcoded_password: 'Hardcoded password',
+  url_password: 'Password in a URL',
+  hardcoded_secret: 'Hardcoded key or token',
   random_string: 'Random-looking string',
   missing_or_blank: 'Missing or blank setting',
   optional_missing: 'Optional setting missing',

@@ -4,6 +4,15 @@
   "description": "Checks a release for leaked secrets and missing settings, and tracks accepted risk as release debt.",
   "scripts": {
     "db:up": "docker compose up -d",
-    "test": "npm test --prefix server && npm test --prefix client"
-  }
+    "lint": "eslint .",
+    "test": "npm test --prefix server && npm test --prefix client",
+    "test:e2e": "npm run build --prefix client && npm test --prefix e2e"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0"
+  },
+  "type": "module"
 }

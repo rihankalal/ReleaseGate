@@ -1,0 +1,12 @@
+{
+  "name": "releasegate-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node run.js"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "playwright-core": "^1.66.1"
+  }
+}

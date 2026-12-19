@@ -39,8 +39,9 @@ function lineAt(starts, offset) {
 }
 
 /** Every match of every pattern in one file, before overlaps are removed. */
-function findCandidates(text) {
-  return SECRET_PATTERNS.flatMap((pattern) =>
+function findCandidates(text, fileName) {
+  const patterns = SECRET_PATTERNS.filter((pattern) => !pattern.files || pattern.files.test(fileName));
+  return patterns.flatMap((pattern) =>
     [...text.matchAll(pattern.regex)]
       .filter((match) => (pattern.accept ? pattern.accept(match) : true))
       .map((match) => {
@@ -65,7 +66,7 @@ function keepMostSevere(candidates) {
 function scanFile(file, fingerprintKey) {
   const text = file.content;
   const starts = lineStarts(text);
-  return keepMostSevere(findCandidates(text))
+  return keepMostSevere(findCandidates(text, file.name))
     .sort((a, b) => a.start - b.start)
     .map(({ pattern, start, value }) => ({
       kind: 'secret',
